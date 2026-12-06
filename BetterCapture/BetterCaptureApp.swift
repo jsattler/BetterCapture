@@ -42,6 +42,7 @@ struct BetterCaptureApp: App {
                 settings: viewModel.settings,
                 updaterService: updaterService,
                 audioDeviceService: viewModel.audioDeviceService,
+                audioLevelMonitor: viewModel.audioLevelMonitor,
                 cameraDeviceService: viewModel.cameraDeviceService,
                 permissionService: viewModel.permissionService
             )

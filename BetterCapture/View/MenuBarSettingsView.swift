@@ -47,12 +47,21 @@ struct MenuBarDivider: View {
 
 // MARK: - Toggle Row
 
-/// A menu bar style toggle with a switch on the right side and hover effect
-struct MenuBarToggle: View {
+/// A menu bar style toggle with a switch on the right side and hover effect.
+/// An optional accessory fills the space between the name and the switch.
+struct MenuBarToggle<Accessory: View>: View {
     let name: String
     @Binding var isOn: Bool
     var isDisabled: Bool = false
+    let accessory: Accessory
     @State private var isHovered = false
+
+    init(name: String, isOn: Binding<Bool>, isDisabled: Bool = false, @ViewBuilder accessory: () -> Accessory) {
+        self.name = name
+        self._isOn = isOn
+        self.isDisabled = isDisabled
+        self.accessory = accessory()
+    }
 
     var body: some View {
         HStack {
@@ -60,6 +69,7 @@ struct MenuBarToggle: View {
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(isDisabled ? .secondary : .primary)
             Spacer()
+            accessory
             Toggle("", isOn: $isOn)
                 .toggleStyle(.switch)
                 .tint(.blue)
@@ -77,6 +87,12 @@ struct MenuBarToggle: View {
         .onHover { hovering in
             isHovered = hovering
         }
+    }
+}
+
+extension MenuBarToggle where Accessory == EmptyView {
+    init(name: String, isOn: Binding<Bool>, isDisabled: Bool = false) {
+        self.init(name: name, isOn: isOn, isDisabled: isDisabled) { EmptyView() }
     }
 }
 
@@ -497,6 +513,9 @@ struct VideoSettingsSection: View {
 struct AudioSettingsSection: View {
     @Bindable var settings: SettingsStore
     let audioDeviceService: AudioDeviceService
+    let audioLevelMonitor: AudioLevelMonitor
+    /// Dims the sound indicators while a recording is paused
+    var isPaused = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -506,10 +525,20 @@ struct AudioSettingsSection: View {
             SectionHeader(title: "Audio")
 
             // System Audio Toggle
-            MenuBarToggle(name: "Capture System Audio", isOn: $settings.captureSystemAudio)
+            MenuBarToggle(name: "Capture System Audio", isOn: $settings.captureSystemAudio) {
+                if settings.captureSystemAudio {
+                    AudioLevelIndicator(spectrum: audioLevelMonitor.systemAudio, isDimmed: isPaused)
+                        .frame(width: 40, height: 16)
+                }
+            }
 
             // Microphone Toggle
-            MenuBarToggle(name: "Capture Microphone", isOn: $settings.captureMicrophone)
+            MenuBarToggle(name: "Capture Microphone", isOn: $settings.captureMicrophone) {
+                if settings.captureMicrophone {
+                    AudioLevelIndicator(spectrum: audioLevelMonitor.microphone, isDimmed: isPaused)
+                        .frame(width: 40, height: 16)
+                }
+            }
 
             // Microphone Source Picker (only shown when microphone is enabled)
             if settings.captureMicrophone {
@@ -534,6 +563,7 @@ struct AudioSettingsSection: View {
                 }
             )
         }
+        .monitorsAudioLevels(audioLevelMonitor)
     }
 }
 
@@ -668,7 +698,11 @@ struct PresenterOverlaySettingsSection: View {
             cameraDeviceService: CameraDeviceService(),
             permissionService: PermissionService()
         )
-        AudioSettingsSection(settings: SettingsStore(), audioDeviceService: AudioDeviceService())
+        AudioSettingsSection(
+            settings: SettingsStore(),
+            audioDeviceService: AudioDeviceService(),
+            audioLevelMonitor: AudioLevelMonitor(settings: SettingsStore())
+        )
     }
     .frame(width: 320)
     .padding(.vertical, 8)

@@ -79,6 +79,8 @@ private struct CompactBadgeIdleControls: View {
             .help(mode.label)
         }
 
+        CompactBadgeAudioTiles(viewModel: viewModel)
+
         Button {
             hide()
             NSApplication.shared.activate(ignoringOtherApps: true)
@@ -136,6 +138,105 @@ private struct CompactBadgeRecordingControls: View {
                 title: viewModel.isPaused ? "Resume" : "Pause",
                 systemImage: viewModel.isPaused ? "play.circle" : "pause.circle"
             )
+        }
+
+        CompactBadgeAudioTiles(viewModel: viewModel)
+    }
+}
+
+// MARK: - Audio Tiles
+
+/// Toggles for system audio and the microphone, with the source's volume in the background.
+///
+/// The sources can't change during a recording, so the toggles turn into plain tiles then.
+private struct CompactBadgeAudioTiles: View {
+    @Bindable var settings: SettingsStore
+    let monitor: AudioLevelMonitor
+    let isRecording: Bool
+    let isPaused: Bool
+
+    init(viewModel: RecorderViewModel) {
+        settings = viewModel.settings
+        monitor = viewModel.audioLevelMonitor
+        isRecording = viewModel.isRecording
+        isPaused = viewModel.isPaused
+    }
+
+    var body: some View {
+        CompactBadgeAudioToggle(
+            isOn: $settings.captureSystemAudio,
+            title: "System",
+            offSystemImage: "speaker.slash",
+            spectrum: monitor.systemAudio,
+            isRecording: isRecording,
+            isPaused: isPaused
+        )
+        .help("System Audio")
+
+        CompactBadgeAudioToggle(
+            isOn: $settings.captureMicrophone,
+            title: "Mic",
+            offSystemImage: "mic.slash",
+            spectrum: monitor.microphone,
+            isRecording: isRecording,
+            isPaused: isPaused
+        )
+        .help("Microphone")
+    }
+}
+
+/// Turns an audio source on and off. Unlike the other actions, it keeps the badge open.
+private struct CompactBadgeAudioToggle: View {
+    @Binding var isOn: Bool
+    let title: String
+    let offSystemImage: String
+    let spectrum: AudioSpectrum
+    let isRecording: Bool
+    let isPaused: Bool
+
+    var body: some View {
+        let tile = CompactBadgeAudioTile(
+            title: title,
+            offSystemImage: offSystemImage,
+            spectrum: spectrum,
+            isOn: isOn,
+            isPaused: isPaused
+        )
+
+        if isRecording {
+            tile
+        } else {
+            Button {
+                isOn.toggle()
+            } label: {
+                tile
+            }
+        }
+    }
+}
+
+/// A source's tile, at the same fixed size as ``CompactBadgeTile``: sound bars
+/// while the source is on, a dimmed slashed icon while it's off
+private struct CompactBadgeAudioTile: View {
+    let title: String
+    let offSystemImage: String
+    let spectrum: AudioSpectrum
+    let isOn: Bool
+    let isPaused: Bool
+
+    var body: some View {
+        if isOn {
+            VStack(spacing: 4) {
+                AudioLevelIndicator(spectrum: spectrum, isDimmed: isPaused)
+                    .frame(width: 48, height: 22)
+                Text(title)
+                    .font(.caption)
+                    .lineLimit(1)
+            }
+            .frame(width: 64, height: 48)
+        } else {
+            CompactBadgeTile(title: title, systemImage: offSystemImage)
+                .opacity(0.5)
         }
     }
 }

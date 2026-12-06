@@ -62,6 +62,8 @@ final class CompactBadgeCoordinator: NSObject, NSWindowDelegate {
     /// The panel's last known frame, to keep the badge centered when its width changes
     private var lastFrame: CGRect?
     private var didRequestPermissions = false
+    /// Whether the badge keeps the sound indicators' idle sources running
+    private var isMonitoringAudioLevels = false
 
     init(viewModel: RecorderViewModel) {
         self.viewModel = viewModel
@@ -167,7 +169,10 @@ final class CompactBadgeCoordinator: NSObject, NSWindowDelegate {
 
     private func updatePanel() {
         let isRecording = viewModel.isRecording
-        guard visibility.isVisible(layoutMode: viewModel.settings.layoutMode) else {
+        let isVisible = visibility.isVisible(layoutMode: viewModel.settings.layoutMode)
+        updateAudioLevelMonitoring(isVisible: isVisible)
+
+        guard isVisible else {
             panel?.orderOut(nil)
             return
         }
@@ -187,6 +192,18 @@ final class CompactBadgeCoordinator: NSObject, NSWindowDelegate {
 
         // Key, so Escape reaches the panel. It's non-activating, so the frontmost app stays active
         panel.makeKeyAndOrderFront(nil)
+    }
+
+    /// The panel is only ordered out, so the badge's views never disappear: track its visibility here
+    private func updateAudioLevelMonitoring(isVisible: Bool) {
+        guard isVisible != isMonitoringAudioLevels else { return }
+        isMonitoringAudioLevels = isVisible
+
+        if isVisible {
+            viewModel.audioLevelMonitor.beginMonitoring()
+        } else {
+            viewModel.audioLevelMonitor.endMonitoring()
+        }
     }
 
     private func makePanel() -> CompactBadgeNSPanel {

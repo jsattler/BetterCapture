@@ -16,6 +16,7 @@ struct SettingsView: View {
     @Bindable var settings: SettingsStore
     var updaterService: UpdaterService
     let audioDeviceService: AudioDeviceService
+    let audioLevelMonitor: AudioLevelMonitor
     let cameraDeviceService: CameraDeviceService
     let permissionService: PermissionService
 
@@ -62,7 +63,11 @@ struct SettingsView: View {
                         permissionService: permissionService
                     )
                 case .audio:
-                    AudioSettingsView(settings: settings, audioDeviceService: audioDeviceService)
+                    AudioSettingsView(
+                        settings: settings,
+                        audioDeviceService: audioDeviceService,
+                        audioLevelMonitor: audioLevelMonitor
+                    )
                 case .shortcuts:
                     ShortcutsSettingsView()
                 case .commandLine:
@@ -248,15 +253,28 @@ struct VideoSettingsView: View {
 struct AudioSettingsView: View {
     @Bindable var settings: SettingsStore
     let audioDeviceService: AudioDeviceService
+    let audioLevelMonitor: AudioLevelMonitor
 
     var body: some View {
         Form {
             Section("Sources") {
-                Toggle("Capture System Audio", isOn: $settings.captureSystemAudio)
-                    .help("Record audio from applications and system sounds")
+                Toggle(isOn: $settings.captureSystemAudio) {
+                    AudioSourceToggleLabel(
+                        title: "Capture System Audio",
+                        spectrum: audioLevelMonitor.systemAudio,
+                        isEnabled: settings.captureSystemAudio
+                    )
+                }
+                .help("Record audio from applications and system sounds")
 
-                Toggle("Capture Microphone", isOn: $settings.captureMicrophone)
-                    .help("Record audio from the selected microphone input")
+                Toggle(isOn: $settings.captureMicrophone) {
+                    AudioSourceToggleLabel(
+                        title: "Capture Microphone",
+                        spectrum: audioLevelMonitor.microphone,
+                        isEnabled: settings.captureMicrophone
+                    )
+                }
+                .help("Record audio from the selected microphone input")
 
                 if settings.captureMicrophone {
                     Picker("Microphone", selection: $settings.selectedMicrophoneID) {
@@ -289,6 +307,7 @@ struct AudioSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .monitorsAudioLevels(audioLevelMonitor)
     }
 }
 
@@ -414,6 +433,7 @@ struct AboutSection: View {
         settings: SettingsStore(),
         updaterService: UpdaterService(),
         audioDeviceService: AudioDeviceService(),
+        audioLevelMonitor: AudioLevelMonitor(settings: SettingsStore()),
         cameraDeviceService: CameraDeviceService(),
         permissionService: PermissionService()
     )

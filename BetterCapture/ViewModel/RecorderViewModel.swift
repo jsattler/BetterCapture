@@ -27,7 +27,9 @@ final class RecorderViewModel {
 
     // MARK: - Published Properties
 
-    private(set) var state: RecordingState = .idle
+    private(set) var state: RecordingState = .idle {
+        didSet { stateDidChange(from: oldValue) }
+    }
     private(set) var recordingDuration: TimeInterval = 0
     private(set) var lastError: Error?
     private(set) var selectedContentFilter: SCContentFilter?
@@ -85,6 +87,7 @@ final class RecorderViewModel {
     let previewService: PreviewService
     let notificationService: NotificationService
     let permissionService: PermissionService
+    let audioLevelMonitor: AudioLevelMonitor
     private let captureEngine: CaptureEngine
     private let assetWriter: AssetWriter
     private let cameraSession = CameraSession()
@@ -109,11 +112,13 @@ final class RecorderViewModel {
         self.previewService = PreviewService()
         self.notificationService = NotificationService(settings: settings)
         self.permissionService = PermissionService()
+        self.audioLevelMonitor = AudioLevelMonitor(settings: settings)
         self.captureEngine = CaptureEngine()
         self.assetWriter = AssetWriter()
 
         captureEngine.delegate = self
         captureEngine.sampleBufferDelegate = assetWriter
+        captureEngine.audioLevelMeter = audioLevelMonitor.meter
         previewService.delegate = self
     }
 
@@ -281,6 +286,9 @@ final class RecorderViewModel {
             logger.info("Stopping any active live preview...")
             await previewService.stopPreview()
             logger.info("Live preview stopped")
+
+            // Release the microphone and system audio the sound indicators use while idle
+            await audioLevelMonitor.recordingWillStart()
 
             // Determine video size from filter
             if let filter = selectedContentFilter {
@@ -558,5 +566,17 @@ extension RecorderViewModel: PreviewServiceDelegate {
         // Clear the content filter in capture engine and deactivate picker
         captureEngine.clearSelection()
         captureEngine.deactivatePicker()
+    }
+}
+
+// MARK: - Sound Indicators
+
+extension RecorderViewModel {
+
+    /// Resumes the idle sound indicators after every way a recording ends, including failures
+    private func stateDidChange(from oldState: RecordingState) {
+        if state == .idle && oldState != .idle {
+            audioLevelMonitor.recordingDidStop()
+        }
     }
 }
