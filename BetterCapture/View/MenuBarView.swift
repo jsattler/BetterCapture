@@ -120,7 +120,9 @@ struct MenuBarView: View {
 
                 AudioSettingsSection(
                     settings: viewModel.settings,
-                    audioDeviceService: viewModel.audioDeviceService
+                    audioDeviceService: viewModel.audioDeviceService,
+                    audioLevelMonitor: viewModel.audioLevelMonitor,
+                    isPaused: viewModel.isPaused
                 )
             }
             .disabled(isRecording)

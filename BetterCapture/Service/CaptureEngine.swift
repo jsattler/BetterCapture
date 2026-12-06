@@ -38,6 +38,10 @@ final class CaptureEngine: NSObject {
     /// The delegate must be set before starting capture and not changed during capture
     nonisolated(unsafe) weak var sampleBufferDelegate: CaptureEngineSampleBufferDelegate?
 
+    /// Meters the recorded audio for the sound indicators - accessed from capture queue, hence nonisolated
+    /// Like the sample buffer delegate, it must be set before starting capture
+    nonisolated(unsafe) var audioLevelMeter: AudioLevelMeter?
+
     private(set) var contentFilter: SCContentFilter?
     private(set) var isCapturing = false
     private(set) var isPresenterOverlayActive = false
@@ -443,8 +447,10 @@ extension CaptureEngine: SCStreamOutput {
             sampleBufferDelegate?.captureEngine(self, didOutputVideoSampleBuffer: sampleBuffer)
         case .audio:
             sampleBufferDelegate?.captureEngine(self, didOutputAudioSampleBuffer: sampleBuffer)
+            audioLevelMeter?.ingest(sampleBuffer, from: .systemAudio)
         case .microphone:
             sampleBufferDelegate?.captureEngine(self, didOutputMicrophoneSampleBuffer: sampleBuffer)
+            audioLevelMeter?.ingest(sampleBuffer, from: .microphone)
         @unknown default:
             break
         }
