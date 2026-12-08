@@ -133,12 +133,24 @@ final class NotificationService: NSObject {
     }
 
     /// Sends a notification for a failed recording
-    /// - Parameter error: The error that caused the recording to fail
-    func sendRecordingFailedNotification(error: Error) {
+    /// - Parameters:
+    ///   - error: The error that caused the recording to fail
+    ///   - partialFileURL: The partially written recording that was kept, if any
+    func sendRecordingFailedNotification(error: Error, partialFileURL: URL? = nil) {
+        guard let partialFileURL else {
+            send(
+                title: "Recording Failed",
+                body: "Your recording could not be saved: \(error.localizedDescription)",
+                category: NotificationIdentifier.categoryRecordingFailed
+            )
+            return
+        }
+
         send(
-            title: "Recording Failed",
-            body: "Your recording could not be saved: \(error.localizedDescription)",
-            category: NotificationIdentifier.categoryRecordingFailed
+            title: "Recording Interrupted",
+            body: "What was recorded so far was saved to \(partialFileURL.lastPathComponent)\n\(error.localizedDescription)",
+            category: NotificationIdentifier.categoryRecordingSaved,
+            folderURL: partialFileURL.deletingLastPathComponent()
         )
     }
 

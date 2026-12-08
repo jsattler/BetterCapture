@@ -27,6 +27,11 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
     private(set) var isWriting = false
     private(set) var outputURL: URL?
 
+    /// Called on the main actor when the writer fails mid-recording, for example because the
+    /// disk is full. The writer can't recover, so the owner should stop the recording.
+    var onWritingFailed: (@MainActor @Sendable (Error?) -> Void)?
+    private var hasReportedFailure = false
+
     private let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "BetterCapture", category: "AssetWriter")
 
@@ -91,6 +96,10 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
     /// left with a hole rather than blocking the capture queue.
     private static let maximumFillSeconds = 10
 
+    /// How often the writer flushes a movie fragment. A recording that is cut off, for
+    /// example by a full disk, stays playable up to the last fragment.
+    private static let movieFragmentInterval = CMTime(value: 10, timescale: 1)
+
     /// The active HDR preset for this recording session, used to select the
     /// correct color properties for the output container and per-frame tagging.
     private var activeHDRPreset: HDRPreset = .sdr
@@ -126,6 +135,8 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
         guard let assetWriter else {
             throw AssetWriterError.failedToCreateWriter
         }
+
+        assetWriter.movieFragmentInterval = Self.movieFragmentInterval
 
         // Snap video to a constant frame rate grid. `.native` reports 60, which is
         // also the interval CaptureEngine configures for it.
@@ -259,7 +270,10 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
         }
 
         lock.withLockUnchecked {
-            guard let assetWriter, assetWriter.status == .writing else { return }
+            guard let assetWriter, assetWriter.status == .writing else {
+                reportFailureIfNeeded()
+                return
+            }
 
             guard let presentationTime = adjustedPresentationTime(
                 CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
@@ -317,6 +331,7 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
             guard let assetWriter, assetWriter.status == .writing,
                 let videoInput, let adaptor = pixelBufferAdaptor, !videoInputFinished
             else {
+                reportFailureIfNeeded()
                 return
             }
 
@@ -379,6 +394,7 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
                 let audioInput,
                 audioInput.isReadyForMoreMediaData
             else {
+                reportFailureIfNeeded()
                 return
             }
 
@@ -405,6 +421,7 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
                 let microphoneInput,
                 microphoneInput.isReadyForMoreMediaData
             else {
+                reportFailureIfNeeded()
                 return
             }
 
@@ -421,6 +438,19 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
 
             append(sampleBuffer, rebasedInto: microphoneInput, label: "microphone")
         }
+    }
+
+    /// Notifies the owner the first time the writer is found in the failed state. Must be
+    /// called with the lock held.
+    private func reportFailureIfNeeded() {
+        guard !hasReportedFailure, let assetWriter, assetWriter.status == .failed else { return }
+        hasReportedFailure = true
+
+        let error = assetWriter.error
+        logger.error("AssetWriter failed while recording: \(error?.localizedDescription ?? "unknown error")")
+
+        guard let onWritingFailed else { return }
+        Task { @MainActor in onWritingFailed(error) }
     }
 
     // MARK: - Timing
@@ -617,6 +647,7 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
         videoDrained = nil
 
         hasStartedSession = false
+        hasReportedFailure = false
         sessionAnchor = .invalid
         lastFrameIndex = -1
         lastPixelBuffer = nil
@@ -708,75 +739,62 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
                 throw AssetWriterError.writingFailed(error)
             }
 
-            isWriting = false
-            resetTimingState()
-            activeHDRPreset = .sdr
-            tagBuffersWithHDRColorimetry = false
-
             logger.info(
                 "AssetWriter finished writing \(self.frameCount) frames to: \(url.lastPathComponent)"
             )
             let videoFrameCount = frameCount
-            frameCount = 0
-
-            self.assetWriter = nil
-            self.videoInput = nil
-            self.pixelBufferAdaptor = nil
-            self.audioInput = nil
-            self.microphoneInput = nil
-            self.outputURL = nil
+            releaseWriter()
 
             return (url, videoFrameCount)
         }
     }
+}
+
+// MARK: - Cancellation
+
+extension AssetWriter {
 
     /// Cancels the current writing session
     func cancel() {
         lock.withLockUnchecked {
             assetWriter?.cancelWriting()
-            isWriting = false
-            resetTimingState()
-            activeHDRPreset = .sdr
-            tagBuffersWithHDRColorimetry = false
-            frameCount = 0
 
             // Clean up temp file if it exists
             if let url = outputURL {
                 try? FileManager.default.removeItem(at: url)
             }
 
-            assetWriter = nil
-            videoInput = nil
-            pixelBufferAdaptor = nil
-            audioInput = nil
-            microphoneInput = nil
-            outputURL = nil
-
+            releaseWriter()
             logger.info("AssetWriter cancelled")
         }
     }
 
-}
-
-// MARK: - CaptureEngineSampleBufferDelegate
-
-extension AssetWriter {
-
-    func captureEngine(
-        _ engine: CaptureEngine, didOutputVideoSampleBuffer sampleBuffer: CMSampleBuffer
-    ) {
-        appendVideoSample(sampleBuffer)
+    /// Releases the writer after a recording failed to finish, keeping whatever already
+    /// reached the disk. Thanks to movie fragments, that file plays up to the last fragment.
+    /// - Returns: The partially written file, or `nil` if there is none.
+    @discardableResult
+    func abandon() -> URL? {
+        lock.withLockUnchecked {
+            let url = outputURL.flatMap { FileManager.default.fileExists(atPath: $0.path()) ? $0 : nil }
+            releaseWriter()
+            logger.info("AssetWriter abandoned, partial file kept: \(url?.lastPathComponent ?? "none")")
+            return url
+        }
     }
 
-    func captureEngine(
-        _ engine: CaptureEngine, didOutputAudioSampleBuffer sampleBuffer: CMSampleBuffer
-    ) {
-        appendAudioSample(sampleBuffer)
-    }
+    /// Drops the writer and all per-recording state. Must be called with the lock held.
+    private func releaseWriter() {
+        isWriting = false
+        resetTimingState()
+        activeHDRPreset = .sdr
+        tagBuffersWithHDRColorimetry = false
+        frameCount = 0
 
-    func captureEngine(
-        _ engine: CaptureEngine, didOutputMicrophoneSampleBuffer sampleBuffer: CMSampleBuffer
-    ) {
-        appendMicrophoneSample(sampleBuffer)
+        assetWriter = nil
+        videoInput = nil
+        pixelBufferAdaptor = nil
+        audioInput = nil
+        microphoneInput = nil
+        outputURL = nil
     }
 }

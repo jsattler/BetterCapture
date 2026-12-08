@@ -121,6 +121,7 @@ final class RecorderViewModel {
         captureEngine.sampleBufferDelegate = assetWriter
         captureEngine.audioLevelMeter = audioLevelMonitor.meter
         previewService.delegate = self
+        assetWriter.onWritingFailed = { [weak self] error in self?.writerDidFail(with: error) }
     }
 
     // MARK: - Permission Methods
@@ -395,10 +396,12 @@ final class RecorderViewModel {
             state = .idle
             lastError = error
             cameraOverlay.dismiss()
-            assetWriter.cancel()
-            settings.stopAccessingOutputDirectory()
-            notificationService.sendRecordingFailedNotification(error: error)
             logger.error("Failed to stop recording: \(error.localizedDescription)")
+
+            // Keep whatever reached the disk rather than deleting the recording
+            notificationService.sendRecordingFailedNotification(error: error, partialFileURL: assetWriter.abandon())
+
+            settings.stopAccessingOutputDirectory()
         }
     }
 
@@ -469,6 +472,21 @@ final class RecorderViewModel {
             sourceRect: selectedSourceRect,
             useNativeResolution: settings.captureNativeResolution
         )
+    }
+}
+
+// MARK: - Writer Failure
+
+extension RecorderViewModel {
+
+    /// Stops the recording once the writer can no longer write to disk, for example
+    /// because the disk is full, instead of letting the timer run on with nothing saved
+    private func writerDidFail(with error: Error?) {
+        guard isRecording else { return }
+        logger.error("Writer failed, stopping recording: \(error?.localizedDescription ?? "unknown error")")
+        Task {
+            await stopRecording()
+        }
     }
 }
 

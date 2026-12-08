@@ -59,6 +59,10 @@ final class RecordingSession {
 
         captureEngine.delegate = self
         captureEngine.sampleBufferDelegate = assetWriter
+
+        assetWriter.onWritingFailed = { [weak self] _ in
+            Task { await self?.stop() }
+        }
     }
 
     // MARK: - Recording
@@ -145,8 +149,11 @@ final class RecordingSession {
         } catch {
             state = .failed
             self.error = error
-            assetWriter.cancel()
-            notificationService.sendRecordingFailedNotification(error: error)
+
+            // Keep whatever reached the disk rather than deleting the recording
+            notificationService.sendRecordingFailedNotification(
+                error: error, partialFileURL: assetWriter.abandon())
+
             logger.error("Failed to stop recording \(self.id): \(error.localizedDescription)")
         }
     }
