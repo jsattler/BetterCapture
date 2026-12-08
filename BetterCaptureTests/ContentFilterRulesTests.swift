@@ -99,6 +99,20 @@ struct ContentFilterRulesTests {
         #expect(ids == [wallpaper.id, dock.id, backstop.id, ownWindow.id])
     }
 
+    @Test func displayKeepsCameraOverlayWhenBetterCaptureIsHidden() {
+        let cameraOverlay = CapturableWindow(
+            id: 6,
+            bundleID: Self.ownBundleID,
+            title: ContentFilterRules.cameraOverlayWindowTitle
+        )
+
+        let ids = ContentFilterRules.excludedWindowIDs(
+            from: [ownWindow, cameraOverlay],
+            visibility: visibility(betterCapture: false)
+        )
+        #expect(ids == [ownWindow.id])
+    }
+
     @Test func displayNeverExcludesOtherApplications() {
         let ids = excluded(visibility(wallpaper: false, dock: false, betterCapture: false))
         #expect(ids.contains(otherApp.id) == false)

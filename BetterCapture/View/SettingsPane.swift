@@ -9,6 +9,7 @@ import SwiftUI
 enum SettingsPane: String, CaseIterable, Identifiable {
     case general = "General"
     case video = "Video"
+    case presenterOverlay = "Presenter Overlay"
     case audio = "Audio"
     case shortcuts = "Shortcuts"
     case commandLine = "Command Line"
@@ -19,6 +20,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .general: "gearshape.fill"
         case .video: "video.fill"
+        case .presenterOverlay: "person.crop.square.fill"
         case .audio: "waveform"
         case .shortcuts: "command"
         case .commandLine: "terminal.fill"
@@ -29,6 +31,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .general: .gray
         case .video: .blue
+        case .presenterOverlay: .orange
         case .audio: .pink
         case .shortcuts: .indigo
         case .commandLine: .teal

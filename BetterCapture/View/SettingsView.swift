@@ -57,7 +57,9 @@ struct SettingsView: View {
                 case .general:
                     GeneralSettingsView(settings: settings, updaterService: updaterService)
                 case .video:
-                    VideoSettingsView(
+                    VideoSettingsView(settings: settings)
+                case .presenterOverlay:
+                    PresenterOverlaySettingsView(
                         settings: settings,
                         cameraDeviceService: cameraDeviceService,
                         permissionService: permissionService
@@ -120,8 +122,6 @@ struct ShortcutsSettingsView: View {
 
 struct VideoSettingsView: View {
     @Bindable var settings: SettingsStore
-    let cameraDeviceService: CameraDeviceService
-    let permissionService: PermissionService
 
     private var alphaChannelHelpText: String {
         switch settings.videoCodec {
@@ -207,28 +207,6 @@ struct VideoSettingsView: View {
 
                 Toggle("Native Resolution", isOn: $settings.captureNativeResolution)
                     .help(captureNativeResHelpText)
-            }
-
-            Section("Camera") {
-                Toggle("Presenter Overlay", isOn: $settings.presenterOverlayEnabled)
-                    .help("Composite the camera into the recording")
-
-                if settings.presenterOverlayEnabled {
-                    Picker("Camera", selection: $settings.selectedCameraID) {
-                        Text("System Default").tag(String?.none)
-                        ForEach(cameraDeviceService.availableDevices) { device in
-                            Text(device.name).tag(Optional(device.id))
-                        }
-                    }
-                }
-            }
-            .onChange(of: settings.presenterOverlayEnabled) { _, isEnabled in
-                // Ask up front rather than letting the first recording fail on a denied camera
-                guard isEnabled else { return }
-
-                Task {
-                    await permissionService.requestCameraPermission()
-                }
             }
 
             Section("Display Elements") {

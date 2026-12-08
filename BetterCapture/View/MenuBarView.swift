@@ -23,11 +23,11 @@ struct MenuBarView: View {
             if !isRecording,
                viewModel.permissionService.screenRecordingState != .granted ||
                 (viewModel.settings.captureMicrophone && viewModel.permissionService.microphoneState != .granted) ||
-                (viewModel.settings.presenterOverlayEnabled && viewModel.permissionService.cameraState != .granted) {
+                (viewModel.settings.presenterOverlayMode != .off && viewModel.permissionService.cameraState != .granted) {
                 PermissionStatusBanner(
                     permissionService: viewModel.permissionService,
                     showMicrophonePermission: viewModel.settings.captureMicrophone,
-                    showCameraPermission: viewModel.settings.presenterOverlayEnabled
+                    showCameraPermission: viewModel.settings.presenterOverlayMode != .off
                 )
                 MenuBarDivider()
             }
