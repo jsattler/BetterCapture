@@ -243,7 +243,8 @@ final class SettingsStore {
 
     // MARK: - Dependencies
 
-    private let defaults: UserDefaults
+    /// Internal so extensions in other files can store settings too
+    let defaults: UserDefaults
 
     // MARK: - Initialization
 
@@ -478,18 +479,6 @@ final class SettingsStore {
     }
 
     // MARK: - Presenter Overlay Settings
-
-    var presenterOverlayEnabled: Bool {
-        get {
-            access(keyPath: \.presenterOverlayEnabled)
-            return defaults.bool(forKey: "presenterOverlayEnabled")
-        }
-        set {
-            withMutation(keyPath: \.presenterOverlayEnabled) {
-                defaults.set(newValue, forKey: "presenterOverlayEnabled")
-            }
-        }
-    }
 
     /// The selected camera device ID for Presenter Overlay, or `nil` for the system default.
     var selectedCameraID: String? {

@@ -265,7 +265,7 @@ private struct CompactBadgeTile: View {
 // MARK: - Button Style
 
 /// Highlights the tile on hover and press, dims it when disabled
-private struct CompactBadgeButtonStyle: ButtonStyle {
+struct CompactBadgeButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         CompactBadgeButton(configuration: configuration)
     }
@@ -291,7 +291,7 @@ private struct CompactBadgeButton: View {
 // MARK: - Background
 
 /// Liquid Glass on macOS 26, a material capsule on earlier versions
-private struct CompactBadgeBackground: ViewModifier {
+struct CompactBadgeBackground: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 26.0, *) {
             content.glassEffect(.regular, in: .capsule)

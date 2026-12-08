@@ -15,11 +15,15 @@ import Foundation
 @MainActor
 struct SettingsStoreTests {
 
+    /// Creates a fresh, empty UserDefaults suite.
+    private func makeDefaults() -> UserDefaults {
+        let suiteName = "com.sattlerjoshua.BetterCaptureTests.\(UUID().uuidString)"
+        return UserDefaults(suiteName: suiteName)!
+    }
+
     /// Creates a SettingsStore backed by a fresh, empty UserDefaults suite.
     private func makeStore() -> SettingsStore {
-        let suiteName = "com.sattlerjoshua.BetterCaptureTests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        return SettingsStore(defaults: defaults)
+        SettingsStore(defaults: makeDefaults())
     }
 
     // MARK: - Default Values
@@ -387,9 +391,6 @@ struct SettingsStoreTests {
         store.captureSystemAudio = true
         #expect(store.captureSystemAudio == true)
 
-        store.presenterOverlayEnabled = true
-        #expect(store.presenterOverlayEnabled == true)
-
         store.showCursor = false
         #expect(store.showCursor == false)
 
@@ -410,6 +411,44 @@ struct SettingsStoreTests {
 
         store.captureNativeResolution = false
         #expect(store.captureNativeResolution == false)
+    }
+
+    // MARK: - Presenter Overlay
+
+    @Test func presenterOverlayDefaultsToOffWithCircle() {
+        let store = makeStore()
+        #expect(store.presenterOverlayMode == .off)
+        #expect(store.presenterOverlayShape == .circle)
+        #expect(store.presenterOverlayMirrored)
+    }
+
+    @Test func presenterOverlaySettingsPersist() {
+        let store = makeStore()
+
+        store.presenterOverlayMode = .app
+        #expect(store.presenterOverlayMode == .app)
+
+        store.presenterOverlayShape = .roundedSquare
+        #expect(store.presenterOverlayShape == .roundedSquare)
+
+        store.presenterOverlayMirrored = false
+        #expect(!store.presenterOverlayMirrored)
+    }
+
+    @Test(arguments: [(true, PresenterOverlayMode.system), (false, PresenterOverlayMode.off)])
+    func legacyPresenterOverlayToggleMigrates(isEnabled: Bool, expected: PresenterOverlayMode) {
+        let defaults = makeDefaults()
+        defaults.set(isEnabled, forKey: "presenterOverlayEnabled")
+        #expect(SettingsStore(defaults: defaults).presenterOverlayMode == expected)
+    }
+
+    @Test func presenterOverlayModeOverridesLegacyToggle() {
+        let defaults = makeDefaults()
+        defaults.set(true, forKey: "presenterOverlayEnabled")
+        let store = SettingsStore(defaults: defaults)
+
+        store.presenterOverlayMode = .off
+        #expect(store.presenterOverlayMode == .off)
     }
 
     // MARK: - Complex Cascade Scenarios

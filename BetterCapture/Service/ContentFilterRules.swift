@@ -26,6 +26,10 @@ enum ContentFilterRules {
     /// It is not reliably owned by the Dock, so it is matched by title alone.
     private static let backstopTitleFragment = "Backstop"
 
+    /// The title of BetterCapture's camera overlay window, which is recorded even when
+    /// BetterCapture's other windows are hidden.
+    static let cameraOverlayWindowTitle = "BetterCapture Camera"
+
     // MARK: - Display Capture
 
     /// Whether a display capture needs its filter rebuilt at all.
@@ -99,9 +103,11 @@ enum ContentFilterRules {
         window.title.hasPrefix(wallpaperTitlePrefix)
     }
 
-    /// Whether a window belongs to BetterCapture itself.
+    /// Whether a window belongs to BetterCapture itself, apart from the camera overlay.
     private static func isOwnWindow(_ window: CapturableWindow, visibility: ContentVisibility) -> Bool {
-        !visibility.ownBundleID.isEmpty && window.bundleID == visibility.ownBundleID
+        !visibility.ownBundleID.isEmpty
+            && window.bundleID == visibility.ownBundleID
+            && window.title != cameraOverlayWindowTitle
     }
 
     /// Whether a Dock-owned window is hidden by the current preferences.

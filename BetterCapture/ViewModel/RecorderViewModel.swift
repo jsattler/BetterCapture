@@ -102,6 +102,7 @@ final class RecorderViewModel {
     private let areaSelectionOverlay = AreaSelectionOverlay()
     private let selectionBorderFrame = SelectionBorderFrame()
     private let recordingOverlay = RecordingOverlayCoordinator()
+    private let cameraOverlay = CameraOverlayCoordinator()
 
     // MARK: - Initialization
 
@@ -129,7 +130,7 @@ final class RecorderViewModel {
     func requestPermissionsOnLaunch() async {
         await permissionService.requestPermissions(
             includeMicrophone: settings.captureMicrophone,
-            includeCamera: settings.presenterOverlayEnabled
+            includeCamera: settings.presenterOverlayMode != .off
         )
     }
 
@@ -260,6 +261,8 @@ final class RecorderViewModel {
             // Show the recording overlay on the screen where the area was selected
             recordingOverlay.show(viewModel: self, screen: selectedScreen)
 
+            await updateCameraOverlay()
+
         } catch {
             selectionBorderFrame.dismiss()
             logger.error("Failed to get shareable content for area selection: \(error.localizedDescription)")
@@ -305,16 +308,7 @@ final class RecorderViewModel {
             try assetWriter.startWriting()
             logger.info("AssetWriter ready")
 
-            // Start camera for Presenter Overlay before capture so the system detects it.
-            // The camera has to be running before the SCStream starts, which is earlier than
-            // the engine's own permission checks, so camera access is verified here instead.
-            if settings.presenterOverlayEnabled {
-                guard await permissionService.requestCameraPermission() else {
-                    throw CaptureError.cameraPermissionDenied
-                }
-
-                await cameraSession.start(deviceID: settings.selectedCameraID)
-            }
+            try await startCamera()
 
             // Start capture with the calculated video size
             logger.info("Starting capture engine...")
@@ -334,6 +328,7 @@ final class RecorderViewModel {
             state = .idle
             lastError = error
             cameraSession.stop()
+            cameraOverlay.dismiss()
             selectionBorderFrame.dismiss()
 
             // The writer may already be set up and holding an empty output file. Cancel it
@@ -367,6 +362,7 @@ final class RecorderViewModel {
             // Stop capture and camera session
             try await captureEngine.stopCapture()
             cameraSession.stop()
+            cameraOverlay.dismiss()
             isPresenterOverlayActive = false
 
             // Finalize file
@@ -398,6 +394,7 @@ final class RecorderViewModel {
         } catch {
             state = .idle
             lastError = error
+            cameraOverlay.dismiss()
             assetWriter.cancel()
             settings.stopAccessingOutputDirectory()
             notificationService.sendRecordingFailedNotification(error: error)
@@ -417,6 +414,7 @@ final class RecorderViewModel {
         captureEngine.clearSelection()
         selectionBorderFrame.dismiss()
         recordingOverlay.dismiss()
+        cameraOverlay.dismiss()
         await previewService.stopPreview()
         previewService.clearPreview()
     }
@@ -496,6 +494,10 @@ extension RecorderViewModel: CaptureEngineDelegate {
         // Show the recording overlay. For picker selections there is no stored screen
         // (selectedScreen is nil), so the overlay positions itself below the status item.
         recordingOverlay.show(viewModel: self, screen: selectedScreen)
+
+        Task {
+            await updateCameraOverlay()
+        }
     }
 
     func captureEngine(_ engine: CaptureEngine, didStopWithError error: Error?) {
@@ -542,8 +544,9 @@ extension RecorderViewModel: CaptureEngineDelegate {
         // Clear the selected content filter
         selectedContentFilter = nil
 
-        // Dismiss the overlay if it was shown after a previous selection
+        // Dismiss the overlays if they were shown after a previous selection
         recordingOverlay.dismiss()
+        cameraOverlay.dismiss()
 
         // Stop and clear the preview
         Task {
@@ -562,10 +565,67 @@ extension RecorderViewModel: PreviewServiceDelegate {
 
         // Clear the selection
         selectedContentFilter = nil
+        cameraOverlay.dismiss()
 
         // Clear the content filter in capture engine and deactivate picker
         captureEngine.clearSelection()
         captureEngine.deactivatePicker()
+    }
+}
+
+// MARK: - Presenter Overlay
+
+extension RecorderViewModel {
+
+    /// Starts the camera for the chosen Presenter Overlay mode.
+    ///
+    /// The camera has to be running before the SCStream starts: for the system Presenter
+    /// Overlay so the system detects it, for BetterCapture's overlay so its window is on
+    /// screen. That is earlier than the engine's own permission checks, so camera access
+    /// is verified here instead.
+    private func startCamera() async throws {
+        guard settings.presenterOverlayMode != .off else { return }
+
+        guard await permissionService.requestCameraPermission() else {
+            throw CaptureError.cameraPermissionDenied
+        }
+
+        if settings.presenterOverlayMode == .system {
+            await cameraSession.start(deviceID: settings.selectedCameraID)
+        } else {
+            await updateCameraOverlay()
+        }
+    }
+
+    /// Shows BetterCapture's camera overlay over the selected content, or removes it when it
+    /// isn't used or wouldn't be recorded.
+    private func updateCameraOverlay() async {
+        guard settings.presenterOverlayMode == .app, let area = cameraOverlayArea() else {
+            cameraOverlay.dismiss()
+            return
+        }
+
+        await cameraOverlay.show(viewModel: self, in: area)
+    }
+
+    /// The screen area in which the camera overlay is recorded, in screen coordinates.
+    ///
+    /// Window and application captures only record the selected windows, so they have none.
+    private func cameraOverlayArea() -> CGRect? {
+        if let selectedScreenRect {
+            return selectedScreenRect
+        }
+
+        guard let filter = selectedContentFilter,
+              CaptureFilterStyle(filter) == .display,
+              let displayID = filter.includedDisplays.first?.displayID else {
+            return nil
+        }
+
+        let screen = NSScreen.screens.first {
+            $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID == displayID
+        }
+        return screen?.visibleFrame
     }
 }
 

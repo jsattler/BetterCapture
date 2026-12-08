@@ -10,10 +10,14 @@ import OSLog
 
 /// Manages a minimal AVCaptureSession so the system recognises an active camera
 /// and makes Presenter Overlay available in the Video menu bar item.
+/// BetterCapture's own camera overlay previews a session of its own.
 @MainActor
 final class CameraSession {
 
     private var session: AVCaptureSession?
+
+    /// The running session, or `nil` if the camera could not be started
+    var captureSession: AVCaptureSession? { session }
 
     /// Dedicated queue — `startRunning` / `stopRunning` block and must not run on the main thread.
     private let queue = DispatchQueue(label: "com.bettercapture.cameraSession")

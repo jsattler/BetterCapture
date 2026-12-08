@@ -656,7 +656,7 @@ struct CameraExpandablePicker: View {
 
 // MARK: - Presenter Overlay Settings Section
 
-/// Presenter Overlay toggle and camera picker
+/// Presenter Overlay mode and camera picker
 struct PresenterOverlaySettingsSection: View {
     @Bindable var settings: SettingsStore
     let cameraDeviceService: CameraDeviceService
@@ -668,18 +668,22 @@ struct PresenterOverlaySettingsSection: View {
 
             SectionHeader(title: "Camera")
 
-            MenuBarToggle(name: "Presenter Overlay", isOn: $settings.presenterOverlayEnabled)
+            MenuBarExpandablePicker(
+                name: "Presenter Overlay",
+                selection: $settings.presenterOverlayMode,
+                options: PresenterOverlayMode.allCases.map { ($0, $0.label) }
+            )
 
-            if settings.presenterOverlayEnabled {
+            if settings.presenterOverlayMode != .off {
                 CameraExpandablePicker(
                     selectedID: $settings.selectedCameraID,
                     devices: cameraDeviceService.availableDevices
                 )
             }
         }
-        .onChange(of: settings.presenterOverlayEnabled) { _, isEnabled in
+        .onChange(of: settings.presenterOverlayMode) { _, mode in
             // Ask up front rather than letting the first recording fail on a denied camera
-            guard isEnabled else { return }
+            guard mode != .off else { return }
 
             Task {
                 await permissionService.requestCameraPermission()
