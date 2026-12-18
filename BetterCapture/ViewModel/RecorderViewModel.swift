@@ -27,8 +27,13 @@ final class RecorderViewModel {
 
     // MARK: - Published Properties
 
-    private(set) var state: RecordingState = .idle {
-        didSet { stateDidChange(from: oldValue) }
+    var state: RecordingState {
+        switch currentSession?.state {
+        case .recording: .recording
+        case .paused: .paused
+        case .stopping: .stopping
+        case .finished, .failed, nil: .idle
+        }
     }
     private(set) var recordingDuration: TimeInterval = 0
     private(set) var lastError: Error?
@@ -77,7 +82,9 @@ final class RecorderViewModel {
     }
 
     /// Whether Presenter Overlay is currently active (camera composited into stream)
-    private(set) var isPresenterOverlayActive = false
+    var isPresenterOverlayActive: Bool {
+        currentSession?.isPresenterOverlayActive ?? false
+    }
 
     // MARK: - Dependencies
 
@@ -88,17 +95,18 @@ final class RecorderViewModel {
     let notificationService: NotificationService
     let permissionService: PermissionService
     let audioLevelMonitor: AudioLevelMonitor
-    private let captureEngine: CaptureEngine
-    private let assetWriter: AssetWriter
+    /// Every recording, including those started from the command line
+    let recordingSessions = RecordingSessionStore()
+    private let contentPicker = ContentPicker()
     private let cameraSession = CameraSession()
 
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "BetterCapture", category: "RecorderViewModel")
 
     // MARK: - Private Properties
 
+    /// The recording started from the menu bar, until it has ended
+    private var currentSession: RecordingSession?
     private var recordingTimer: Timer?
-    private var recordingClock: RecordingClock?
-    private var videoSize: CGSize = .zero
     private let areaSelectionOverlay = AreaSelectionOverlay()
     private let selectionBorderFrame = SelectionBorderFrame()
     private let recordingOverlay = RecordingOverlayCoordinator()
@@ -114,14 +122,9 @@ final class RecorderViewModel {
         self.notificationService = NotificationService(settings: settings)
         self.permissionService = PermissionService()
         self.audioLevelMonitor = AudioLevelMonitor(settings: settings)
-        self.captureEngine = CaptureEngine()
-        self.assetWriter = AssetWriter()
 
-        captureEngine.delegate = self
-        captureEngine.sampleBufferDelegate = assetWriter
-        captureEngine.audioLevelMeter = audioLevelMonitor.meter
+        contentPicker.delegate = self
         previewService.delegate = self
-        assetWriter.onWritingFailed = { [weak self] error in self?.writerDidFail(with: error) }
     }
 
     // MARK: - Permission Methods
@@ -173,24 +176,18 @@ final class RecorderViewModel {
     }
 
     private func pauseRecording() {
-        guard state == .recording else { return }
-        recordingClock?.pause()
-        assetWriter.pause()
-        state = .paused
+        currentSession?.pause()
         updateRecordingDuration()
     }
 
     private func resumeRecording() {
-        guard state == .paused else { return }
-        recordingClock?.resume()
-        assetWriter.resume()
-        state = .recording
+        currentSession?.resume()
         updateRecordingDuration()
     }
 
     /// Presents the system content sharing picker
     func presentPicker() {
-        captureEngine.presentPicker()
+        contentPicker.present()
     }
 
     /// Presents the area selection overlay on the display under the cursor
@@ -244,15 +241,11 @@ final class RecorderViewModel {
                 height: evenPixelHeight / scale
             )
 
-            // Clear any existing picker selection (mutually exclusive)
-            captureEngine.clearSelection()
-
-            // Store the area selection and set the filter on the capture engine
+            // Store the area selection, replacing any picker selection (mutually exclusive)
             selectedSourceRect = sourceRect
             selectedScreenRect = result.screenRect
             selectedScreen = result.screen
             selectedContentFilter = filter
-            try await captureEngine.updateFilter(filter)
 
             logger.info("Area selected: sourceRect=\(sourceRect.debugDescription), display=\(display.displayID)")
 
@@ -272,7 +265,7 @@ final class RecorderViewModel {
 
     /// Starts a new recording session
     func startRecording() async {
-        guard canStartRecording else {
+        guard canStartRecording, let filter = selectedContentFilter else {
             logger.warning("Cannot start recording: no content selected or already recording")
             return
         }
@@ -280,10 +273,19 @@ final class RecorderViewModel {
         // Dismiss the recording overlay if it's still visible
         recordingOverlay.dismiss()
 
-        do {
-            state = .recording
-            lastError = nil
+        let session = RecordingSession(
+            id: recordingSessions.makeID(),
+            name: nil,
+            target: targetDescription(for: filter),
+            settings: settings,
+            notificationService: notificationService,
+            audioLevelMeter: audioLevelMonitor.meter
+        )
+        currentSession = session
+        lastError = nil
+        recordingDuration = 0
 
+        do {
             logger.info("Starting recording sequence...")
 
             // Stop any active live preview before starting recording
@@ -294,127 +296,92 @@ final class RecorderViewModel {
             // Release the microphone and system audio the sound indicators use while idle
             await audioLevelMonitor.recordingWillStart()
 
-            // Determine video size from filter
-            if let filter = selectedContentFilter {
-                videoSize = await getContentSize(from: filter)
+            // The border is drawn here rather than by the session, since it's shown from selection onwards
+            try await session.start(
+                filter: filter,
+                sourceRect: selectedSourceRect,
+                screen: nil,
+                durationSeconds: nil
+            ) {
+                try await self.startCamera()
             }
-            logger.info("Video size: \(self.videoSize.width)x\(self.videoSize.height)")
-
-            // Access security-scoped output directory before writing
-            _ = settings.startAccessingOutputDirectory()
-
-            // Setup asset writer
-            let outputURL = settings.generateOutputURL()
-            try assetWriter.setup(url: outputURL, settings: settings, videoSize: videoSize)
-            try assetWriter.startWriting()
-            logger.info("AssetWriter ready")
-
-            try await startCamera()
-
-            // Start capture with the calculated video size
-            logger.info("Starting capture engine...")
-            try await captureEngine.startCapture(with: settings, videoSize: videoSize, sourceRect: selectedSourceRect)
-
-            // Re-show the area selection border now that capture has started
-            if isAreaSelection, let screenRect = selectedScreenRect {
-                selectionBorderFrame.show(screenRect: screenRect)
-            }
-
-            // Start timer
-            startTimer()
-
-            logger.info("Recording started")
-
         } catch {
-            state = .idle
-            lastError = error
-            cameraSession.stop()
-            cameraOverlay.dismiss()
-            selectionBorderFrame.dismiss()
-
-            // The writer may already be set up and holding an empty output file. Cancel it
-            // before releasing the output directory, since that is where the file lives.
-            assetWriter.cancel()
-            settings.stopAccessingOutputDirectory()
-
-            // lastError has no UI representation, so every start failure has to be surfaced
-            // as a notification - otherwise the record button silently does nothing.
-            notificationService.sendRecordingStartFailedNotification(error: error)
-
-            // The selection points at a display that is gone, so drop it. The next recording
-            // attempt then opens the picker instead of failing the same way again.
-            if error as? CaptureError == .selectedDisplayDisconnected {
-                await resetSelection()
-            }
-
-            logger.error("Failed to start recording: \(error.localizedDescription)")
+            await startDidFail(with: error)
+            return
         }
+
+        recordingSessions.add(session)
+
+        // Re-show the area selection border now that capture has started
+        if isAreaSelection, let screenRect = selectedScreenRect {
+            selectionBorderFrame.show(screenRect: screenRect)
+        }
+
+        startTimer()
+
+        // The recording can also end on its own or from the command line
+        Task { [weak self] in
+            await session.waitUntilEnded()
+            self?.sessionDidEnd(session)
+        }
+
+        logger.info("Recording \(session.id) started")
+    }
+
+    private func startDidFail(with error: Error) async {
+        currentSession = nil
+        lastError = error
+        cameraSession.stop()
+        cameraOverlay.dismiss()
+        selectionBorderFrame.dismiss()
+        audioLevelMonitor.recordingDidStop()
+
+        // lastError has no UI representation, so every start failure has to be surfaced
+        // as a notification - otherwise the record button silently does nothing.
+        notificationService.sendRecordingStartFailedNotification(error: error)
+
+        // The selection points at a display that is gone, so drop it. The next recording
+        // attempt then opens the picker instead of failing the same way again.
+        if error as? CaptureError == .selectedDisplayDisconnected {
+            await resetSelection()
+        }
+
+        logger.error("Failed to start recording: \(error.localizedDescription)")
     }
 
     /// Stops the current recording session
     func stopRecording(copyToClipboard: Bool = false) async {
-        guard isRecording else { return }
+        guard isRecording, let session = currentSession else { return }
 
-        state = .stopping
         stopTimer()
         selectionBorderFrame.dismiss()
 
-        do {
-            // Stop capture and camera session
-            try await captureEngine.stopCapture()
-            cameraSession.stop()
-            cameraOverlay.dismiss()
-            isPresenterOverlayActive = false
+        await session.stop(copyToClipboard: copyToClipboard)
+        sessionDidEnd(session)
+    }
 
-            // Finalize file
-            let (outputURL, videoFrameCount) = try await assetWriter.finishWriting()
+    /// Cleans up after the menu bar recording ended, however it ended
+    private func sessionDidEnd(_ session: RecordingSession) {
+        guard currentSession === session else { return }
 
-            state = .idle
-            recordingDuration = 0
+        currentSession = nil
+        lastError = session.error
+        stopTimer()
+        recordingDuration = 0
+        selectionBorderFrame.dismiss()
+        cameraSession.stop()
+        cameraOverlay.dismiss()
 
-            logger.info("Recording stopped and saved to: \(outputURL.lastPathComponent)")
-
-            // Brief delay to ensure screen sharing mode has fully stopped before sending notification
-            try? await Task.sleep(for: .milliseconds(100))
-
-            // Send notification. The file is kept either way - an audio-only recording is
-            // still worth more than a deleted one - but the user has to be told about it.
-            if videoFrameCount == 0 {
-                logger.error("Recording contains no video frames: \(outputURL.lastPathComponent)")
-                notificationService.sendRecordingMissingVideoNotification(fileURL: outputURL)
-            } else {
-                notificationService.sendRecordingSavedNotification(fileURL: outputURL)
-            }
-
-            if copyToClipboard {
-                copyFileToClipboard(outputURL)
-            }
-
-            settings.stopAccessingOutputDirectory()
-
-        } catch {
-            state = .idle
-            lastError = error
-            cameraOverlay.dismiss()
-            logger.error("Failed to stop recording: \(error.localizedDescription)")
-
-            // Keep whatever reached the disk rather than deleting the recording
-            notificationService.sendRecordingFailedNotification(error: error, partialFileURL: assetWriter.abandon())
-
-            settings.stopAccessingOutputDirectory()
-        }
+        // Resumes the idle sound indicators
+        audioLevelMonitor.recordingDidStop()
     }
 
     /// Resets the capture selection, removing the border frame and clearing state
-    ///
-    /// Covers both area and picker selections, so the capture engine's filter is cleared
-    /// alongside the view model's - otherwise the engine keeps a filter the UI no longer shows.
     func resetSelection() async {
         selectedSourceRect = nil
         selectedScreenRect = nil
         selectedScreen = nil
         selectedContentFilter = nil
-        captureEngine.clearSelection()
         selectionBorderFrame.dismiss()
         recordingOverlay.dismiss()
         cameraOverlay.dismiss()
@@ -436,9 +403,6 @@ final class RecorderViewModel {
     // MARK: - Timer Management
 
     private func startTimer() {
-        recordingClock = RecordingClock()
-        recordingDuration = 0
-
         recordingTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.updateRecordingDuration()
@@ -447,54 +411,41 @@ final class RecorderViewModel {
     }
 
     private func updateRecordingDuration() {
-        guard let recordingClock else { return }
-        recordingDuration = recordingClock.elapsed()
+        guard let currentSession else { return }
+        recordingDuration = currentSession.duration
     }
 
     private func stopTimer() {
         recordingTimer?.invalidate()
         recordingTimer = nil
-        recordingClock = nil
     }
 
     // MARK: - Helper Methods
 
-    private func copyFileToClipboard(_ url: URL) {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.writeObjects([url as NSURL])
-    }
+    /// What is recorded, in words, see ``RecordingInfo/target``
+    private func targetDescription(for filter: SCContentFilter) -> String {
+        let displayID = filter.includedDisplays.first.map { String($0.displayID) } ?? "unknown"
 
-    private func getContentSize(from filter: SCContentFilter) async -> CGSize {
-        // The sourceRect is already snapped to even pixel counts in presentAreaSelection().
-        CaptureSizeCalculator.videoSize(
-            for: filter,
-            sourceRect: selectedSourceRect,
-            useNativeResolution: settings.captureNativeResolution
-        )
-    }
-}
-
-// MARK: - Writer Failure
-
-extension RecorderViewModel {
-
-    /// Stops the recording once the writer can no longer write to disk, for example
-    /// because the disk is full, instead of letting the timer run on with nothing saved
-    private func writerDidFail(with error: Error?) {
-        guard isRecording else { return }
-        logger.error("Writer failed, stopping recording: \(error?.localizedDescription ?? "unknown error")")
-        Task {
-            await stopRecording()
+        switch CaptureFilterStyle(filter) {
+        case .display:
+            guard let rect = selectedSourceRect else { return "display \(displayID)" }
+            return "area \(Int(rect.minX)),\(Int(rect.minY)),\(Int(rect.width)),\(Int(rect.height)) of display \(displayID)"
+        case .window:
+            let window = filter.includedWindows.first
+            return "window \(window.map { String($0.windowID) } ?? "unknown") \"\(window?.title ?? "")\""
+        case .application:
+            return "app \(filter.includedApplications.map(\.bundleIdentifier).joined(separator: ", "))"
+        case .unknown:
+            return "selected content"
         }
     }
 }
 
-// MARK: - CaptureEngineDelegate
+// MARK: - ContentPickerDelegate
 
-extension RecorderViewModel: CaptureEngineDelegate {
+extension RecorderViewModel: ContentPickerDelegate {
 
-    func captureEngine(_ engine: CaptureEngine, didUpdateFilter filter: SCContentFilter) {
+    func contentPicker(_ picker: ContentPicker, didSelect filter: SCContentFilter) {
         // Clear any area selection (picker and area selections are mutually exclusive)
         selectedSourceRect = nil
         selectedScreenRect = nil
@@ -518,45 +469,7 @@ extension RecorderViewModel: CaptureEngineDelegate {
         }
     }
 
-    func captureEngine(_ engine: CaptureEngine, didStopWithError error: Error?) {
-        // Check if user clicked "Stop Sharing" in the menu bar
-        let isUserStopped = (error as? SCStreamError)?.code == .userStopped
-
-        if let error, !isUserStopped {
-            lastError = error
-            logger.error("Capture stopped with error: \(error.localizedDescription)")
-        }
-
-        // Clean up if we were recording
-        if isRecording {
-            if isUserStopped {
-                // User clicked "Stop Sharing" - gracefully save the recording
-                logger.info("User stopped sharing via system UI, saving recording...")
-                Task {
-                    await stopRecording()
-                }
-            } else {
-                // Stream error during recording - try to save what we have
-                logger.warning("Stream stopped unexpectedly, attempting to save recording...")
-                Task {
-                    await stopRecording()
-                }
-            }
-        }
-    }
-
-    func captureEngine(_ engine: CaptureEngine, systemAudioDidFailWith error: Error?) {
-        // The video recording keeps running; only system audio is missing from the output
-        logger.error("System audio capture failed: \(error?.localizedDescription ?? "unknown error")")
-        notificationService.sendSystemAudioFailedNotification(error: error)
-    }
-
-    func captureEngine(_ engine: CaptureEngine, presenterOverlayDidChange isActive: Bool) {
-        isPresenterOverlayActive = isActive
-        logger.info("Presenter Overlay \(isActive ? "activated" : "deactivated")")
-    }
-
-    func captureEngineDidCancelPicker(_ engine: CaptureEngine) {
+    func contentPickerDidCancel(_ picker: ContentPicker) {
         logger.info("Picker was cancelled, clearing selection and preview")
 
         // Clear the selected content filter
@@ -585,9 +498,7 @@ extension RecorderViewModel: PreviewServiceDelegate {
         selectedContentFilter = nil
         cameraOverlay.dismiss()
 
-        // Clear the content filter in capture engine and deactivate picker
-        captureEngine.clearSelection()
-        captureEngine.deactivatePicker()
+        contentPicker.deactivate()
     }
 }
 
@@ -644,17 +555,5 @@ extension RecorderViewModel {
             $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID == displayID
         }
         return screen?.visibleFrame
-    }
-}
-
-// MARK: - Sound Indicators
-
-extension RecorderViewModel {
-
-    /// Resumes the idle sound indicators after every way a recording ends, including failures
-    private func stateDidChange(from oldState: RecordingState) {
-        if state == .idle && oldState != .idle {
-            audioLevelMonitor.recordingDidStop()
-        }
     }
 }

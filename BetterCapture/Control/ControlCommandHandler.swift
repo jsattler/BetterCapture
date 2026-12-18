@@ -11,20 +11,20 @@ import ScreenCaptureKit
 
 /// Carries out commands from the `bettercapture` command-line tool.
 ///
-/// Every recording started from the command line is a separate ``RecordingSession``, so any
-/// number of them can run at once. They are independent of the recording controlled from
-/// the menu bar, which the command line doesn't see.
+/// Every recording is a separate ``RecordingSession``, so any number of them can run at once.
+/// The recording started from the menu bar is one of them and can be controlled like the rest.
 final class ControlCommandHandler {
 
     private let settings: SettingsStore
     private let notificationService: NotificationService
-    private let sessions = RecordingSessionStore()
+    private let sessions: RecordingSessionStore
 
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "BetterCapture", category: "ControlCommandHandler")
 
-    init(settings: SettingsStore, notificationService: NotificationService) {
+    init(settings: SettingsStore, notificationService: NotificationService, sessions: RecordingSessionStore) {
         self.settings = settings
         self.notificationService = notificationService
+        self.sessions = sessions
     }
 
     func handle(_ request: ControlRequest) async -> ControlResponse {

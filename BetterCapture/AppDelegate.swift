@@ -95,7 +95,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let server = ControlServer(
             socketPath: ControlProtocol.socketPath(bundleIdentifier: bundleID),
-            handler: ControlCommandHandler(settings: viewModel.settings, notificationService: viewModel.notificationService)
+            handler: ControlCommandHandler(
+                settings: viewModel.settings,
+                notificationService: viewModel.notificationService,
+                sessions: viewModel.recordingSessions
+            )
         )
         server.start()
         controlServer = server

@@ -9,11 +9,11 @@ import AppKit
 import OSLog
 import ScreenCaptureKit
 
-/// A recording started from the command line.
+/// One recording, whether started from the menu bar or the command line.
 ///
 /// Each session has its own capture stream and writer, so any number of them can run at
-/// once, independently of the recording controlled from the menu bar. Presenter Overlay isn't
-/// supported, since sessions would compete for the camera.
+/// once. Only the menu bar recording starts the camera for Presenter Overlay, since sessions
+/// would compete for it.
 @MainActor
 @Observable
 final class RecordingSession {
@@ -31,6 +31,13 @@ final class RecordingSession {
     private(set) var endedAt: Date?
     private(set) var outputURL: URL?
     private(set) var error: Error?
+    /// Whether Presenter Overlay is currently active (camera composited into stream)
+    private(set) var isPresenterOverlayActive = false
+
+    /// Recorded time so far, excluding time spent paused
+    var duration: TimeInterval {
+        clock.elapsed(at: endedAt ?? .now)
+    }
 
     var isActive: Bool {
         state == .recording || state == .paused
@@ -42,7 +49,7 @@ final class RecordingSession {
 
     private let settings: SettingsStore
     private let notificationService: NotificationService
-    private let captureEngine = CaptureEngine(usesPicker: false)
+    private let captureEngine = CaptureEngine()
     private let assetWriter = AssetWriter()
     private let selectionBorderFrame = SelectionBorderFrame()
     private var clock = RecordingClock()
@@ -50,7 +57,15 @@ final class RecordingSession {
 
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "BetterCapture", category: "RecordingSession")
 
-    init(id: String, name: String?, target: String, settings: SettingsStore, notificationService: NotificationService) {
+    /// - Parameter audioLevelMeter: Meters the recorded audio for the sound indicators
+    init(
+        id: String,
+        name: String?,
+        target: String,
+        settings: SettingsStore,
+        notificationService: NotificationService,
+        audioLevelMeter: AudioLevelMeter? = nil
+    ) {
         self.id = id
         self.name = name
         self.target = target
@@ -59,9 +74,12 @@ final class RecordingSession {
 
         captureEngine.delegate = self
         captureEngine.sampleBufferDelegate = assetWriter
+        captureEngine.audioLevelMeter = audioLevelMeter
 
-        assetWriter.onWritingFailed = { [weak self] _ in
-            Task { await self?.stop() }
+        assetWriter.onWritingFailed = { [weak self] error in
+            guard let self, isActive else { return }
+            logger.error("Recording \(self.id) writer failed: \(error?.localizedDescription ?? "unknown error")")
+            Task { await self.stop() }
         }
     }
 
@@ -73,7 +91,14 @@ final class RecordingSession {
     ///   - sourceRect: The area to capture within a display filter (display points, top-left origin)
     ///   - screen: The screen the area is on, used to show its border while recording
     ///   - durationSeconds: Stops the recording automatically after this many seconds
-    func start(filter: SCContentFilter, sourceRect: CGRect?, screen: NSScreen?, durationSeconds: Double?) async throws {
+    ///   - willStartCapture: Runs once the writer is ready, right before the capture starts
+    func start(
+        filter: SCContentFilter,
+        sourceRect: CGRect?,
+        screen: NSScreen?,
+        durationSeconds: Double?,
+        willStartCapture: () async throws -> Void = {}
+    ) async throws {
         let videoSize = CaptureSizeCalculator.videoSize(
             for: filter,
             sourceRect: sourceRect,
@@ -90,9 +115,16 @@ final class RecordingSession {
             try assetWriter.startWriting()
             outputURL = url
 
+            try await willStartCapture()
             try await captureEngine.updateFilter(filter)
             try await captureEngine.startCapture(with: settings, videoSize: videoSize, sourceRect: sourceRect)
         } catch {
+            state = .failed
+            self.error = error
+            endedAt = .now
+
+            // The writer may already be set up and holding an empty output file. Cancel it
+            // before releasing the output directory, since that is where the file lives.
             assetWriter.cancel()
             settings.stopAccessingOutputDirectory()
             logger.error("Failed to start recording \(self.id): \(error.localizedDescription)")
@@ -130,13 +162,18 @@ final class RecordingSession {
 
         do {
             try await captureEngine.stopCapture()
+            isPresenterOverlayActive = false
             let (outputURL, videoFrameCount) = try await assetWriter.finishWriting()
             state = .finished
 
             logger.info("Recording \(self.id) saved to: \(outputURL.lastPathComponent)")
 
+            // Brief delay to ensure screen sharing mode has fully stopped before sending notification
+            try? await Task.sleep(for: .milliseconds(100))
+
             // The file is kept either way, but the user has to be told about a missing video track
             if videoFrameCount == 0 {
+                logger.error("Recording \(self.id) contains no video frames")
                 notificationService.sendRecordingMissingVideoNotification(fileURL: outputURL)
             } else {
                 notificationService.sendRecordingSavedNotification(fileURL: outputURL)
@@ -149,6 +186,7 @@ final class RecordingSession {
         } catch {
             state = .failed
             self.error = error
+            isPresenterOverlayActive = false
 
             // Keep whatever reached the disk rather than deleting the recording
             notificationService.sendRecordingFailedNotification(
@@ -228,11 +266,12 @@ extension RecordingSession: CaptureEngineDelegate {
 
     func captureEngine(_ engine: CaptureEngine, systemAudioDidFailWith error: Error?) {
         // The video recording keeps running; only system audio is missing from the output
+        logger.error("Recording \(self.id) lost system audio: \(error?.localizedDescription ?? "unknown error")")
         notificationService.sendSystemAudioFailedNotification(error: error)
     }
 
-    // Content is never chosen with the picker, and Presenter Overlay isn't supported
-    func captureEngine(_ engine: CaptureEngine, didUpdateFilter filter: SCContentFilter) {}
-    func captureEngineDidCancelPicker(_ engine: CaptureEngine) {}
-    func captureEngine(_ engine: CaptureEngine, presenterOverlayDidChange isActive: Bool) {}
+    func captureEngine(_ engine: CaptureEngine, presenterOverlayDidChange isActive: Bool) {
+        isPresenterOverlayActive = isActive
+        logger.info("Presenter Overlay \(isActive ? "activated" : "deactivated")")
+    }
 }

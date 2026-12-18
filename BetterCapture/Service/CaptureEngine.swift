@@ -12,10 +12,8 @@ import OSLog
 /// Delegate protocol for receiving capture events (non-sample buffer events)
 @MainActor
 protocol CaptureEngineDelegate: AnyObject {
-    func captureEngine(_ engine: CaptureEngine, didUpdateFilter filter: SCContentFilter)
     func captureEngine(_ engine: CaptureEngine, didStopWithError error: Error?)
     func captureEngine(_ engine: CaptureEngine, systemAudioDidFailWith error: Error?)
-    func captureEngineDidCancelPicker(_ engine: CaptureEngine)
     func captureEngine(_ engine: CaptureEngine, presenterOverlayDidChange isActive: Bool)
 }
 
@@ -49,7 +47,6 @@ final class CaptureEngine: NSObject {
     private var stream: SCStream?
     private var microphoneFollower: MicrophoneDeviceFollower?
     private let systemAudioStream = SystemAudioStream()
-    private let picker = SCContentSharingPicker.shared
     private let contentFilterService = ContentFilterService()
 
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "BetterCapture", category: "CaptureEngine")
@@ -58,54 +55,6 @@ final class CaptureEngine: NSObject {
     private let videoSampleQueue = DispatchQueue(label: "com.bettercapture.videoSampleQueue", qos: .userInteractive)
     private let audioSampleQueue = DispatchQueue(label: "com.bettercapture.audioSampleQueue", qos: .userInteractive)
     private let microphoneSampleQueue = DispatchQueue(label: "com.bettercapture.microphoneSampleQueue", qos: .userInteractive)
-
-    /// Whether this engine observes the shared content sharing picker
-    private let usesPicker: Bool
-
-    // MARK: - Initialization
-
-    /// - Parameter usesPicker: Whether content is chosen with the system picker. Engines that
-    ///   are handed their content directly, such as for command-line recordings, must not
-    ///   observe the shared picker, or they would pick up the menu bar's selections.
-    init(usesPicker: Bool = true) {
-        self.usesPicker = usesPicker
-        super.init()
-        if usesPicker {
-            setupPicker()
-        }
-    }
-
-    // MARK: - Picker Management
-
-    /// Sets up the content sharing picker
-    private func setupPicker() {
-        picker.add(self)
-        // Don't activate picker at startup to avoid triggering camera indicator
-        // It will be activated when presentPicker() is called
-
-        var config = SCContentSharingPickerConfiguration()
-        config.allowsChangingSelectedContent = true
-
-        // Enable all picker modes including display selection
-        config.allowedPickerModes = [.singleDisplay, .singleWindow, .singleApplication]
-
-        // Exclude this app from capture
-        if let bundleID = Bundle.main.bundleIdentifier {
-            config.excludedBundleIDs = [bundleID]
-        }
-
-        picker.defaultConfiguration = config
-    }
-
-    /// Presents the system content sharing picker
-    /// - Note: The picker window should appear above all other windows, but may sometimes
-    ///         appear behind the menu bar popover depending on window levels. If this occurs,
-    ///         the user can click outside the menu bar to dismiss it before presenting the picker.
-    func presentPicker() {
-        // Activate picker when it's actually needed
-        picker.isActive = true
-        picker.present()
-    }
 
     // MARK: - Stream Management
 
@@ -343,58 +292,6 @@ final class CaptureEngine: NSObject {
         }
 
         return config
-    }
-
-    /// Clears the current content filter selection
-    func clearSelection() {
-        contentFilter = nil
-    }
-
-    /// Deactivates the content sharing picker to remove camera indicator
-    func deactivatePicker() {
-        picker.isActive = false
-        logger.info("Picker deactivated")
-    }
-
-    deinit {
-        if usesPicker {
-            picker.remove(self)
-        }
-    }
-}
-
-// MARK: - SCContentSharingPickerObserver
-
-extension CaptureEngine: SCContentSharingPickerObserver {
-
-    nonisolated func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
-        Task { @MainActor in
-            self.contentFilter = filter
-            self.delegate?.captureEngine(self, didUpdateFilter: filter)
-            logger.info("Content filter updated from picker")
-
-            // Deactivate picker after content selection to remove camera indicator
-            picker.isActive = false
-        }
-    }
-
-    nonisolated func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) {
-        Task { @MainActor in
-            // Clear the content filter when picker is cancelled or "Stop Sharing" is clicked
-            self.contentFilter = nil
-
-            self.delegate?.captureEngineDidCancelPicker(self)
-            logger.info("Picker cancelled, content filter cleared")
-
-            // Deactivate picker after cancellation to remove camera indicator
-            picker.isActive = false
-        }
-    }
-
-    nonisolated func contentSharingPickerStartDidFailWithError(_ error: any Error) {
-        Task { @MainActor in
-            logger.error("Picker failed to start: \(error.localizedDescription)")
-        }
     }
 }
 
