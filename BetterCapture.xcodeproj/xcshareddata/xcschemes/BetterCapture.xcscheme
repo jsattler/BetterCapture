@@ -36,6 +36,9 @@
          <TestPlanReference
             reference = "container:BetterCapture.xctestplan">
          </TestPlanReference>
+         <TestPlanReference
+            reference = "container:Performance.xctestplan">
+         </TestPlanReference>
       </TestPlans>
       <Testables>
          <TestableReference

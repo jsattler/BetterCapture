@@ -1,0 +1,30 @@
+{
+  "configurations" : [
+    {
+      "id" : "5B0E3D1A-7C64-4E2B-9F21-3A8D6C4E9B57",
+      "name" : "Configuration 1",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : false,
+    "testTimeoutsEnabled" : false
+  },
+  "testTargets" : [
+    {
+      "selectedTests" : [
+        "AssetWriterPerformanceTests",
+        "AudioLevelMeterPerformanceTests",
+        "SpectrumAnalyzerPerformanceTests"
+      ],
+      "target" : {
+        "containerPath" : "container:BetterCapture.xcodeproj",
+        "identifier" : "6C7AABC12F783B98006496CE",
+        "name" : "BetterCaptureTests"
+      }
+    }
+  ],
+  "version" : 1
+}

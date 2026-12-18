@@ -13,6 +13,11 @@
   },
   "testTargets" : [
     {
+      "skippedTests" : [
+        "AssetWriterPerformanceTests",
+        "AudioLevelMeterPerformanceTests",
+        "SpectrumAnalyzerPerformanceTests"
+      ],
       "target" : {
         "containerPath" : "container:BetterCapture.xcodeproj",
         "identifier" : "6C7AABC12F783B98006496CE",

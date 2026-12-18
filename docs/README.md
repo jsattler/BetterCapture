@@ -22,6 +22,7 @@ How BetterCapture is built. Component structure, data flow, and implementation d
 
 - [Architecture Overview:](architecture/OVERVIEW.md) MVVM structure, component diagram, recording data flow, codec/container support.
 - [Output Settings:](architecture/OUTPUT.md) Resolution, bitrate, codec/container compatibility, pixel formats, color profiles, HDR, automatic settings adjustment.
+- [Performance:](architecture/PERFORMANCE.md) How to measure CPU, memory and energy, and the baseline changes are compared against.
 
 ## Specifications
 
