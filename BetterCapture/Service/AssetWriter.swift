@@ -73,9 +73,15 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
 
     private var hasLoggedFirstFrame = false
 
-    /// Serial queue the writer pulls video frames on when it is ready for more data.
+    /// Serial queue the drain loop is retried on while the encoder is busy.
     private let videoDrainQueue = DispatchQueue(
         label: "com.bettercapture.assetWriter.videoDrain", qos: .userInitiated)
+
+    /// Whether a retry of the drain loop is already waiting on `videoDrainQueue`.
+    private var isDrainRetryScheduled = false
+
+    /// How long the drain loop waits for the encoder before trying again.
+    private static let drainRetryInterval = DispatchTimeInterval.milliseconds(5)
 
     /// Whether the head of each audio track has already been padded with silence.
     private var hasPaddedAudio = false
@@ -222,13 +228,6 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
             throw AssetWriterError.failedToStartWriting(assetWriter.error)
         }
 
-        // Pull frames whenever the encoder drains. Without this a stall longer than one
-        // burst would be left half-filled, because the capture source has nothing to
-        // deliver while the screen is static.
-        videoInput?.requestMediaDataWhenReady(on: videoDrainQueue) { [weak self] in
-            self?.drainVideo()
-        }
-
         isWriting = true
         logger.info("AssetWriter started writing")
     }
@@ -327,10 +326,10 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
 
     /// Writes queued frames for as long as the input accepts them.
     ///
-    /// Runs both from the capture queue and from `requestMediaDataWhenReady`, so a stall
-    /// that outlasts a single burst is finished as soon as the encoder drains. Every slot
-    /// between the last frame written and the newest frame is filled with a repeat of the
-    /// last frame, which is what keeps the track at a constant frame rate.
+    /// Runs on the capture queue for every new frame. Every slot between the last frame
+    /// written and the newest frame is filled with a repeat of the last frame, which is
+    /// what keeps the track at a constant frame rate. When the encoder stops accepting
+    /// frames before that is done, it retries shortly, see ``scheduleDrainRetry()``.
     private func drainVideo() {
         lock.withLockUnchecked {
             guard let assetWriter, assetWriter.status == .writing,
@@ -375,6 +374,28 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
                     lastPixelBuffer = pixelBuffer
                 }
             }
+
+            if lastFrameIndex < pendingIndex || isFinishingVideo {
+                scheduleDrainRetry()
+            }
+        }
+    }
+
+    /// Runs the drain loop again shortly, because the encoder stopped accepting frames
+    /// while some are still waiting. Must be called with the lock held.
+    ///
+    /// A static screen delivers no new frames that would trigger the next pass, so without
+    /// this a stall longer than one burst would be left half-filled. `requestMediaDataWhenReady`
+    /// is not used for this: it calls back nonstop while the input is ready, even when there
+    /// is nothing to write, which kept a CPU core busy for the whole recording.
+    private func scheduleDrainRetry() {
+        guard !isDrainRetryScheduled else { return }
+        isDrainRetryScheduled = true
+
+        videoDrainQueue.asyncAfter(deadline: .now() + Self.drainRetryInterval) { [weak self] in
+            guard let self else { return }
+            lock.withLockUnchecked { self.isDrainRetryScheduled = false }
+            drainVideo()
         }
     }
 
@@ -534,6 +555,7 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
         pendingIndex = -1
         isFinishingVideo = false
         videoInputFinished = false
+        isDrainRetryScheduled = false
         hasLoggedFirstFrame = false
         hasPaddedAudio = false
         hasPaddedMicrophone = false
