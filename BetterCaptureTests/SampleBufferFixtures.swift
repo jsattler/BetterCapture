@@ -30,7 +30,7 @@ enum SampleBufferFixtures {
 
         let formatDescription = try CMVideoFormatDescription(imageBuffer: pixelBuffer)
 
-        return try (0..<count).map { index in
+        return try (0..<count).map { index -> CMSampleBuffer in
             let timing = CMSampleTimingInfo(
                 duration: CMTime(value: 1, timescale: frameRate),
                 presentationTimeStamp: CMTime(value: CMTimeValue(index), timescale: frameRate),
@@ -64,7 +64,9 @@ enum SampleBufferFixtures {
             throw FixtureError(message: "Unsupported audio format")
         }
 
-        return try (0..<bufferCount).map { index in
+        let phaseIncrement = 2 * Float.pi * 440 / Float(sampleRate)
+
+        return try (0..<bufferCount).map { index -> CMSampleBuffer in
             guard let pcmBuffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount),
                   let channels = pcmBuffer.floatChannelData else {
                 throw FixtureError(message: "AVAudioPCMBuffer allocation failed")
@@ -73,7 +75,8 @@ enum SampleBufferFixtures {
 
             let firstFrame = index * Int(frameCount)
             for frame in 0..<Int(frameCount) {
-                let sample = 0.5 * sin(2 * .pi * 440 * Float(firstFrame + frame) / Float(sampleRate))
+                let phase: Float = phaseIncrement * Float(firstFrame + frame)
+                let sample: Float = 0.5 * sin(phase)
                 channels[0][frame] = sample
                 channels[1][frame] = sample
             }
