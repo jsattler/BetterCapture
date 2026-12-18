@@ -327,18 +327,20 @@ struct AssetWriterTests {
         FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).mov")
     }
 
-    /// Creates a buffer of silent 48 kHz stereo audio.
-    func makeSilentAudioSampleBuffer(at presentationTime: CMTime) throws -> CMSampleBuffer {
+    /// Creates a buffer of 1024 frames of silent audio, 48 kHz stereo unless specified.
+    func makeSilentAudioSampleBuffer(
+        at presentationTime: CMTime, sampleRate: Double = 48000, channels: AVAudioChannelCount = 2
+    ) throws -> CMSampleBuffer {
         let frameCount: AVAudioFrameCount = 1024
 
         let format = try #require(
-            AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 48000, channels: 2, interleaved: true)
+            AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: sampleRate, channels: channels, interleaved: true)
         )
         let pcmBuffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount))
         pcmBuffer.frameLength = frameCount
 
         var timing = CMSampleTimingInfo(
-            duration: CMTime(value: 1, timescale: 48000),
+            duration: CMTime(value: 1, timescale: CMTimeScale(sampleRate)),
             presentationTimeStamp: presentationTime,
             decodeTimeStamp: .invalid
         )

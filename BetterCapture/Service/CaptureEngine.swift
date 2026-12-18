@@ -47,6 +47,7 @@ final class CaptureEngine: NSObject {
     private(set) var isPresenterOverlayActive = false
 
     private var stream: SCStream?
+    private var microphoneFollower: MicrophoneDeviceFollower?
     private let systemAudioStream = SystemAudioStream()
     private let picker = SCContentSharingPicker.shared
     private let contentFilterService = ContentFilterService()
@@ -172,6 +173,10 @@ final class CaptureEngine: NSObject {
         logger.info("Stream capture started successfully")
         isCapturing = true
 
+        if settings.captureMicrophone {
+            microphoneFollower = MicrophoneDeviceFollower(stream: stream, configuration: streamConfig)
+        }
+
         if needsDedicatedAudioStream {
             await startSystemAudioStream()
         }
@@ -213,6 +218,8 @@ final class CaptureEngine: NSObject {
 
     /// Stops the current capture stream
     func stopCapture() async throws {
+        microphoneFollower?.stop()
+        microphoneFollower = nil
         await systemAudioStream.stop()
 
         guard let runningStream = stream, isCapturing else { return }
@@ -410,6 +417,8 @@ extension CaptureEngine: SCStreamDelegate {
 
             self.isCapturing = false
             self.stream = nil
+            self.microphoneFollower?.stop()
+            self.microphoneFollower = nil
             await self.systemAudioStream.stop()
             self.delegate?.captureEngine(self, didStopWithError: error)
             logger.error("Stream stopped with error: \(error.localizedDescription)")

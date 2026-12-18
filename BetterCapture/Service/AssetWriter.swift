@@ -18,11 +18,11 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
 
     // MARK: - Properties
 
-    private var assetWriter: AVAssetWriter?
+    private(set) var assetWriter: AVAssetWriter?
     private var videoInput: AVAssetWriterInput?
     private var pixelBufferAdaptor: AVAssetWriterInputPixelBufferAdaptor?
-    private var audioInput: AVAssetWriterInput?
-    private var microphoneInput: AVAssetWriterInput?
+    private(set) var audioInput: AVAssetWriterInput?
+    private(set) var microphoneInput: AVAssetWriterInput?
 
     private(set) var isWriting = false
     private(set) var outputURL: URL?
@@ -32,7 +32,7 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
     var onWritingFailed: (@MainActor @Sendable (Error?) -> Void)?
     private var hasReportedFailure = false
 
-    private let logger = Logger(
+    let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "BetterCapture", category: "AssetWriter")
 
     // Track if we've received the first sample
@@ -42,7 +42,7 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
     ///
     /// Every track is rebased against this anchor so the file starts at zero
     /// regardless of which track ScreenCaptureKit delivers first.
-    private var sessionAnchor: CMTime = .invalid
+    private(set) var sessionAnchor: CMTime = .invalid
 
     /// The constant frame rate the video track is written at.
     ///
@@ -83,13 +83,18 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
 
     private var pauseStartedAt: CMTime?
     private var resumedAt: CMTime = .invalid
-    private var totalPausedDuration: CMTime = .zero
+    private(set) var totalPausedDuration: CMTime = .zero
     private var isPaused = false
 
     /// Where each audio track's written samples end, and which tracks still have to be
     /// joined up to that point after a resume.
-    private var audioTrackEnds: [ObjectIdentifier: CMTime] = [:]
-    private var tracksAwaitingResume: Set<ObjectIdentifier> = []
+    var audioTrackEnds: [ObjectIdentifier: CMTime] = [:]
+    var tracksAwaitingResume: Set<ObjectIdentifier> = []
+
+    /// The format of each audio track's first sample. Later samples are converted to it,
+    /// since the writer reads the whole track at the first sample's rate.
+    var audioTrackFormats: [ObjectIdentifier: CMFormatDescription] = [:]
+    var audioConverters: [ObjectIdentifier: AudioBufferConverter] = [:]
 
     /// Upper bound on how many frames a single gap may be filled with, as a
     /// multiple of `gridFrameRate`. A capture that stalls for longer than this is
@@ -109,7 +114,7 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
     private var tagBuffersWithHDRColorimetry = false
 
     // Lock for thread-safe access to writer state
-    private let lock = OSAllocatedUnfairLock()
+    let lock = OSAllocatedUnfairLock()
 
     // MARK: - Setup
 
@@ -484,132 +489,6 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
         return CMTimeSubtract(presentationTime, totalPausedDuration)
     }
 
-    /// Writes silence covering the gap between the session anchor and this track's
-    /// first sample, so the track begins at time zero.
-    private func padWithSilence(
-        _ sampleBuffer: CMSampleBuffer,
-        before presentationTime: CMTime,
-        into input: AVAssetWriterInput,
-        label: String
-    ) {
-        let offset = presentationTime - sessionAnchor
-        guard offset.isNumeric, offset > .zero,
-            let formatDescription = CMSampleBufferGetFormatDescription(sampleBuffer),
-            let silence = SilentAudioBuffer.make(
-                matching: formatDescription, duration: offset, at: .zero)
-        else {
-            return
-        }
-
-        if input.append(silence) {
-            logger.info("Padded \(label) with \(offset.seconds * 1000, format: .fixed(precision: 1))ms of silence")
-        } else {
-            logger.error("Failed to pad \(label) with silence")
-        }
-    }
-
-    /// Rebases a sample buffer against the session anchor and appends it.
-    private func append(
-        _ sampleBuffer: CMSampleBuffer, rebasedInto input: AVAssetWriterInput, label: String
-    ) {
-        guard var rebased = rebase(sampleBuffer) else {
-            logger.error("Failed to rebase \(label) sample buffer")
-            return
-        }
-
-        let track = ObjectIdentifier(input)
-        if tracksAwaitingResume.contains(track), let end = audioTrackEnds[track] {
-            guard let continued = continueTrack(rebased, from: end, into: input, label: label) else {
-                return
-            }
-            rebased = continued
-            tracksAwaitingResume.remove(track)
-        }
-
-        if input.append(rebased) {
-            audioTrackEnds[track] =
-                CMSampleBufferGetPresentationTimeStamp(rebased) + CMSampleBufferGetDuration(rebased)
-        } else {
-            logger.error("Failed to append \(label) sample buffer")
-        }
-    }
-
-    /// Joins the first buffer after a resume onto the end of the track.
-    ///
-    /// The writer lays audio samples back to back and ignores gaps and overlaps in their
-    /// timestamps, so a mismatch at the pause boundary would shift the rest of the track
-    /// against the video. A gap is filled with silence; an overlap is trimmed off the
-    /// buffer. Returns `nil` when the whole buffer falls before the end of the track.
-    private func continueTrack(
-        _ sampleBuffer: CMSampleBuffer, from end: CMTime, into input: AVAssetWriterInput, label: String
-    ) -> CMSampleBuffer? {
-        let start = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-        guard let formatDescription = CMSampleBufferGetFormatDescription(sampleBuffer) else {
-            return sampleBuffer
-        }
-
-        if start > end {
-            if let silence = SilentAudioBuffer.make(
-                matching: formatDescription, duration: start - end, at: end),
-                !input.append(silence) {
-                logger.error("Failed to fill \(label) pause gap with silence")
-            }
-            return sampleBuffer
-        }
-
-        guard let sampleRate = CMAudioFormatDescriptionGetStreamBasicDescription(
-            formatDescription)?.pointee.mSampleRate
-        else {
-            return sampleBuffer
-        }
-
-        let overlapFrames = Int(((end - start).seconds * sampleRate).rounded())
-        let frameCount = CMSampleBufferGetNumSamples(sampleBuffer)
-        guard overlapFrames > 0 else { return sampleBuffer }
-        guard overlapFrames < frameCount else { return nil }
-
-        var trimmed: CMSampleBuffer?
-        let status = CMSampleBufferCopySampleBufferForRange(
-            allocator: kCFAllocatorDefault,
-            sampleBuffer: sampleBuffer,
-            sampleRange: CFRange(location: overlapFrames, length: frameCount - overlapFrames),
-            sampleBufferOut: &trimmed
-        )
-        guard status == noErr else {
-            logger.error("Failed to trim \(label) pause overlap: \(status)")
-            return nil
-        }
-        return trimmed
-    }
-
-    /// Returns a copy of `sampleBuffer` with its timestamps shifted so the session
-    /// anchor maps to zero.
-    private func rebase(_ sampleBuffer: CMSampleBuffer) -> CMSampleBuffer? {
-        guard var timings = try? sampleBuffer.sampleTimingInfos() else { return nil }
-
-        let origin = CMTimeAdd(sessionAnchor, totalPausedDuration)
-        for index in timings.indices {
-            timings[index].presentationTimeStamp = CMTimeSubtract(
-                timings[index].presentationTimeStamp, origin)
-            if timings[index].decodeTimeStamp.isNumeric {
-                timings[index].decodeTimeStamp = CMTimeSubtract(
-                    timings[index].decodeTimeStamp, origin)
-            }
-        }
-
-        var copy: CMSampleBuffer?
-        let status = CMSampleBufferCreateCopyWithNewTiming(
-            allocator: kCFAllocatorDefault,
-            sampleBuffer: sampleBuffer,
-            sampleTimingEntryCount: CMItemCount(timings.count),
-            sampleTimingArray: &timings,
-            sampleBufferOut: &copy
-        )
-
-        guard status == noErr else { return nil }
-        return copy
-    }
-
     /// Suspends until the drain loop has written every queued frame and closed the
     /// video input.
     ///
@@ -664,6 +543,8 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
         isPaused = false
         audioTrackEnds = [:]
         tracksAwaitingResume = []
+        audioTrackFormats = [:]
+        audioConverters = [:]
     }
 
     // MARK: - Finalization
@@ -709,14 +590,21 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
         // The encoder only accepts a burst at a time, so this may take several passes.
         await waitForVideoDrain()
 
+        // Close the session on the grid boundary after the last frame so the video
+        // track's duration is exact instead of inferred from the final sample.
+        // Audio-only recordings end at the last audio sample instead.
+        let videoEnd = lock.withLockUnchecked { () -> CMTime? in
+            guard lastFrameIndex >= 0 else { return nil }
+            return CMTime(value: CMTimeValue(lastFrameIndex + 1), timescale: gridFrameRate)
+        }
+
+        if let videoEnd {
+            await padAudioTails(to: videoEnd)
+        }
+
         lock.withLockUnchecked {
-            // Close the session on the grid boundary after the last frame so the video
-            // track's duration is exact instead of inferred from the final sample.
-            // Audio-only recordings end at the last audio sample instead.
-            if lastFrameIndex >= 0 {
-                writerToFinish.endSession(
-                    atSourceTime: CMTime(
-                        value: CMTimeValue(lastFrameIndex + 1), timescale: gridFrameRate))
+            if let videoEnd {
+                writerToFinish.endSession(atSourceTime: videoEnd)
             }
 
             audioInput?.markAsFinished()

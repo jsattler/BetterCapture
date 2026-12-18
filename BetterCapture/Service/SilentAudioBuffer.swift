@@ -46,40 +46,7 @@ enum SilentAudioBuffer {
         pcmBuffer.frameLength = frameCount
         zeroSamples(in: pcmBuffer)
 
-        var timing = CMSampleTimingInfo(
-            duration: CMTime(value: 1, timescale: CMTimeScale(format.sampleRate)),
-            presentationTimeStamp: presentationTime,
-            decodeTimeStamp: .invalid
-        )
-
-        var sampleBuffer: CMSampleBuffer?
-        let createStatus = CMSampleBufferCreate(
-            allocator: kCFAllocatorDefault,
-            dataBuffer: nil,
-            dataReady: false,
-            makeDataReadyCallback: nil,
-            refcon: nil,
-            formatDescription: formatDescription,
-            sampleCount: CMItemCount(frameCount),
-            sampleTimingEntryCount: 1,
-            sampleTimingArray: &timing,
-            sampleSizeEntryCount: 0,
-            sampleSizeArray: nil,
-            sampleBufferOut: &sampleBuffer
-        )
-
-        guard createStatus == noErr, let buffer = sampleBuffer else { return nil }
-
-        let attachStatus = CMSampleBufferSetDataBufferFromAudioBufferList(
-            buffer,
-            blockBufferAllocator: kCFAllocatorDefault,
-            blockBufferMemoryAllocator: kCFAllocatorDefault,
-            flags: 0,
-            bufferList: pcmBuffer.mutableAudioBufferList
-        )
-
-        guard attachStatus == noErr else { return nil }
-        return buffer
+        return pcmBuffer.makeSampleBuffer(at: presentationTime, formatDescription: formatDescription)
     }
 
     /// `AVAudioPCMBuffer` does not guarantee zeroed memory, so clear it explicitly.
