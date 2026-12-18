@@ -7,8 +7,8 @@
 
 import Foundation
 
-/// The recordings started from the command line while the app runs, so they can be told apart
-/// and looked up by ID or name after they have ended.
+/// The recordings started from the menu bar or the command line while the app runs, so they
+/// can be told apart and looked up by ID or name after they have ended.
 @MainActor
 final class RecordingSessionStore {
 
