@@ -61,7 +61,7 @@ bettercapture stop intro                                # by ID or name; prints 
 bettercapture stop --all
 ```
 
-Several recordings can run at once. Each gets an ID, and optionally a name, that `stop`, `pause`, `resume`, `wait` and `status` accept. Recordings started from the command line are separate from the one controlled in the menu bar.
+Several recordings can run at once. Each gets an ID, and optionally a name, that `stop`, `pause`, `resume`, `wait` and `status` accept. The recording started from the menu bar is listed too and can be controlled the same way.
 
 Every command accepts `--json`. Run `bettercapture --help` for all commands and exit codes, and `bettercapture skill show` for a guide written for AI agents.
 
