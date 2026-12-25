@@ -16,6 +16,17 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    var title: LocalizedStringKey {
+        switch self {
+        case .general: "General"
+        case .video: "Video"
+        case .presenterOverlay: "Presenter Overlay"
+        case .audio: "Audio"
+        case .shortcuts: "Shortcuts"
+        case .commandLine: "Command Line"
+        }
+    }
+
     var systemImage: String {
         switch self {
         case .general: "gearshape.fill"

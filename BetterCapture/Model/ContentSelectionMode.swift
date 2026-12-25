@@ -23,16 +23,16 @@ enum ContentSelectionMode: String {
 
     var label: String {
         switch self {
-        case .pickContent: "Pick Content"
-        case .selectArea: "Select Area"
+        case .pickContent: String(localized: "Pick Content")
+        case .selectArea: String(localized: "Select Area")
         }
     }
 
     /// A one-word label for space-constrained places like the compact badge
     var shortLabel: String {
         switch self {
-        case .pickContent: "Content"
-        case .selectArea: "Area"
+        case .pickContent: String(localized: "Content")
+        case .selectArea: String(localized: "Area")
         }
     }
 

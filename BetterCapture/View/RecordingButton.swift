@@ -16,10 +16,14 @@ struct RecordingButton: View {
     @State private var isHovered = false
     @State private var isPauseHovered = false
 
+    private var pauseTitle: LocalizedStringKey {
+        isPaused ? "Resume recording" : "Pause recording"
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             Button(
-                isPaused ? "Resume recording" : "Pause recording",
+                pauseTitle,
                 systemImage: isPaused ? "play.fill" : "pause.fill",
                 action: pauseAction
             )
@@ -40,7 +44,7 @@ struct RecordingButton: View {
             .onHover { hovering in
                 isPauseHovered = hovering
             }
-            .help(isPaused ? "Resume recording" : "Pause recording")
+            .help(pauseTitle)
 
             Button(action: action) {
                 HStack(spacing: 8) {
@@ -54,7 +58,7 @@ struct RecordingButton: View {
                             .foregroundStyle(.red.opacity(0.8))
                     }
 
-                    Text(isPaused ? "Paused" : "Stop Recording")
+                    Text(isPaused ? LocalizedStringKey("Paused") : LocalizedStringKey("Stop Recording"))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(isPaused ? Color.orange : Color.primary)
                 }

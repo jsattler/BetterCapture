@@ -17,7 +17,7 @@ enum LayoutMode: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var label: String {
+    var label: LocalizedStringResource {
         switch self {
         case .comfortable: "Comfortable"
         case .compact: "Compact"

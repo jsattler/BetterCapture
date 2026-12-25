@@ -114,3 +114,24 @@ This document outlines the manual testing matrix for BetterCapture. These tests 
   wallpaper and Dock. Turning off both Show Wallpaper and Show Dock gives the app on black.
 - Window and application captures record system audio through a second, full-display stream, so
   audio is never scoped to the selected content
+
+## Localization smoke test (English and Simplified Chinese)
+
+Run a development build in each language using the Xcode scheme's App Language setting. The source
+string inventory is the key set in [Localizable.xcstrings](../BetterCapture/Localizable.xcstrings)
+and the three usage-description keys in [InfoPlist.xcstrings](../BetterCapture/InfoPlist.xcstrings).
+The fixed recording error descriptions are manual entries: only notifications translate them;
+control responses keep the original descriptions.
+
+| Surface | What to check |
+| --- | --- |
+| Menu bar and compact badge | Recording, pause/resume, settings, permissions, tooltips, device labels and disabled codec captions. Check short labels at their fixed tile widths. |
+| Settings | All six sidebar titles and panes, footer wrapping, output directory picker, shortcut recorder labels and command-line notices. Shortcut names and copyable commands must not change. |
+| Selection and overlays | Pick/change content and area, live preview, confirm/cancel, pixel dimensions, and camera overlay controls. Enter/Escape and recording shortcuts should still work. |
+| Notifications and permissions | Saved, interrupted and unavailable-audio messages; Finder action and system usage descriptions. Use a filename with spaces and `%` and verify the filename and error remain distinct. |
+
+Device names, paths, brands, codec identifiers and the recording clock are not translated. There
+are no count-dependent sentences in the app catalogs: frame rate is a unit label and area size
+is a pair of dimensions. When adding new messages, preserve placeholder types and translate whole
+sentences rather than joining translated fragments. `LocalizationTests` exercises the bundled
+permission text, frame-rate formatting, the interrupted-recording message and English error fallback.

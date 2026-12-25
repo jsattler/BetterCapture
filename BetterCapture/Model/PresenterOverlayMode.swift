@@ -18,9 +18,9 @@ enum PresenterOverlayMode: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .off: "Off"
-        case .system: "System"
-        case .app: "App"
+        case .off: String(localized: "Off")
+        case .system: String(localized: "System")
+        case .app: String(localized: "App")
         }
     }
 }

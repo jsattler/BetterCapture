@@ -7,9 +7,9 @@ import SwiftUI
 
 /// A settings section footer with a leading info icon
 struct SettingsFooter: View {
-    let text: String
+    let text: LocalizedStringKey
 
-    init(_ text: String) {
+    init(_ text: LocalizedStringKey) {
         self.text = text
     }
 

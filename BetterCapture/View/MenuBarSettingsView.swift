@@ -22,7 +22,7 @@ struct SectionDivider: View {
 
 /// A styled section header for menu bar (bold, not uppercase)
 struct SectionHeader: View {
-    let title: String
+    let title: LocalizedStringKey
 
     var body: some View {
         Text(title)
@@ -50,13 +50,13 @@ struct MenuBarDivider: View {
 /// A menu bar style toggle with a switch on the right side and hover effect.
 /// An optional accessory fills the space between the name and the switch.
 struct MenuBarToggle<Accessory: View>: View {
-    let name: String
+    let name: LocalizedStringKey
     @Binding var isOn: Bool
     var isDisabled: Bool = false
     let accessory: Accessory
     @State private var isHovered = false
 
-    init(name: String, isOn: Binding<Bool>, isDisabled: Bool = false, @ViewBuilder accessory: () -> Accessory) {
+    init(name: LocalizedStringKey, isOn: Binding<Bool>, isDisabled: Bool = false, @ViewBuilder accessory: () -> Accessory) {
         self.name = name
         self._isOn = isOn
         self.isDisabled = isDisabled
@@ -91,7 +91,7 @@ struct MenuBarToggle<Accessory: View>: View {
 }
 
 extension MenuBarToggle where Accessory == EmptyView {
-    init(name: String, isOn: Binding<Bool>, isDisabled: Bool = false) {
+    init(name: LocalizedStringKey, isOn: Binding<Bool>, isDisabled: Bool = false) {
         self.init(name: name, isOn: isOn, isDisabled: isDisabled) { EmptyView() }
     }
 }
@@ -108,7 +108,7 @@ struct PickerOption<Value: Hashable & Equatable> {
 
 /// A menu bar style picker that expands inline to show options with hover effect
 struct MenuBarExpandablePicker<SelectionValue: Hashable & Equatable>: View {
-    let name: String
+    let name: LocalizedStringKey
     @Binding var selection: SelectionValue
     let options: [PickerOption<SelectionValue>]
     @State private var isExpanded = false
@@ -116,7 +116,7 @@ struct MenuBarExpandablePicker<SelectionValue: Hashable & Equatable>: View {
 
     /// Convenience initializer for simple options without disabled state
     init(
-        name: String,
+        name: LocalizedStringKey,
         selection: Binding<SelectionValue>,
         options: [(value: SelectionValue, label: String)]
     ) {
@@ -127,7 +127,7 @@ struct MenuBarExpandablePicker<SelectionValue: Hashable & Equatable>: View {
 
     /// Full initializer with disabled state support
     init(
-        name: String,
+        name: LocalizedStringKey,
         selection: Binding<SelectionValue>,
         optionsWithState: [PickerOption<SelectionValue>]
     ) {
@@ -350,7 +350,7 @@ struct MicrophoneExpandablePicker: View {
                 VStack(spacing: 0) {
                     // System Default option
                     DeviceRow(
-                        name: "System Default",
+                        name: String(localized: "System Default"),
                         icon: "mic",
                         isSelected: selectedID == nil
                     ) {
@@ -384,7 +384,7 @@ struct MicrophoneExpandablePicker: View {
         if let id = selectedID, let device = devices.first(where: { $0.id == id }) {
             return device.name
         }
-        return "System Default"
+        return String(localized: "System Default")
     }
 }
 
@@ -392,7 +392,7 @@ struct MicrophoneExpandablePicker: View {
 
 /// A menu bar style expandable section with hover effect
 struct MenuBarExpandableSection<Content: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     @ViewBuilder let content: Content
     @State private var isExpanded = false
     @State private var isHovered = false
@@ -465,7 +465,7 @@ struct VideoSettingsSection: View {
             MenuBarExpandablePicker(
                 name: "Frame Rate",
                 selection: $settings.frameRate,
-                options: FrameRate.allCases.map { ($0, $0.displayName) }
+                options: FrameRate.allCases.map { ($0, $0.displayName()) }
             )
 
             // Video Codec Picker (shows all codecs, disables incompatible ones)
@@ -478,7 +478,9 @@ struct VideoSettingsSection: View {
                         value: codec,
                         label: codec.rawValue,
                         isDisabled: !isSupported,
-                        disabledMessage: isSupported ? nil : "Not supported for \(settings.containerFormat.rawValue.uppercased())"
+                        disabledMessage: isSupported ? nil : String(
+                            localized: "Not supported for \(settings.containerFormat.rawValue.uppercased())"
+                        )
                     )
                 }
             )
@@ -558,7 +560,9 @@ struct AudioSettingsSection: View {
                         value: codec,
                         label: codec.rawValue,
                         isDisabled: !isSupported,
-                        disabledMessage: isSupported ? nil : "Not supported for \(settings.containerFormat.rawValue.uppercased())"
+                        disabledMessage: isSupported ? nil : String(
+                            localized: "Not supported for \(settings.containerFormat.rawValue.uppercased())"
+                        )
                     )
                 }
             )
@@ -616,7 +620,7 @@ struct CameraExpandablePicker: View {
                 VStack(spacing: 0) {
                     // System Default option
                     DeviceRow(
-                        name: "System Default",
+                        name: String(localized: "System Default"),
                         icon: "camera",
                         isSelected: selectedID == nil
                     ) {
@@ -650,7 +654,7 @@ struct CameraExpandablePicker: View {
         if let id = selectedID, let device = devices.first(where: { $0.id == id }) {
             return device.name
         }
-        return "System Default"
+        return String(localized: "System Default")
     }
 }
 
