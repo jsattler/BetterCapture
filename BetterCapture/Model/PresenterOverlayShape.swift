@@ -12,7 +12,7 @@ enum PresenterOverlayShape: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var label: String {
+    var label: LocalizedStringResource {
         switch self {
         case .circle: "Circle"
         case .roundedSquare: "Rounded Square"

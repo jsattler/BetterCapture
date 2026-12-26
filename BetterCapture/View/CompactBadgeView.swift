@@ -55,7 +55,7 @@ private struct CompactBadgeIdleControls: View {
                 hide()
                 viewModel.permissionService.openScreenRecordingSettings()
             } label: {
-                CompactBadgeTile(title: "Permission", systemImage: "exclamationmark.triangle.fill", tint: .orange)
+                CompactBadgeTile(title: String(localized: "Permission"), systemImage: "exclamationmark.triangle.fill", tint: .orange)
             }
             .help("Screen Recording permission required")
         }
@@ -65,10 +65,10 @@ private struct CompactBadgeIdleControls: View {
                 await viewModel.startRecording()
             }
         } label: {
-            CompactBadgeTile(title: "Record", systemImage: "record.circle.fill", tint: .red)
+            CompactBadgeTile(title: String(localized: "Record"), systemImage: "record.circle.fill", tint: .red)
         }
         .disabled(!viewModel.canStartRecording)
-        .help(viewModel.canStartRecording ? "Start Recording" : "Select content to record first")
+        .help(viewModel.canStartRecording ? LocalizedStringKey("Start Recording") : LocalizedStringKey("Select content to record first"))
 
         ForEach([ContentSelectionMode.pickContent, .selectArea], id: \.self) { mode in
             Button {
@@ -86,13 +86,13 @@ private struct CompactBadgeIdleControls: View {
             NSApplication.shared.activate(ignoringOtherApps: true)
             openWindow(id: SettingsView.windowID)
         } label: {
-            CompactBadgeTile(title: "Settings", systemImage: "gearshape")
+            CompactBadgeTile(title: String(localized: "Settings"), systemImage: "gearshape")
         }
 
         Button {
             NSApplication.shared.terminate(nil)
         } label: {
-            CompactBadgeTile(title: "Quit", systemImage: "power")
+            CompactBadgeTile(title: String(localized: "Quit"), systemImage: "power")
         }
     }
 
@@ -135,7 +135,7 @@ private struct CompactBadgeRecordingControls: View {
             viewModel.togglePause()
         } label: {
             CompactBadgeTile(
-                title: viewModel.isPaused ? "Resume" : "Pause",
+                title: viewModel.isPaused ? String(localized: "Resume") : String(localized: "Pause"),
                 systemImage: viewModel.isPaused ? "play.circle" : "pause.circle"
             )
         }
@@ -165,7 +165,7 @@ private struct CompactBadgeAudioTiles: View {
     var body: some View {
         CompactBadgeAudioToggle(
             isOn: $settings.captureSystemAudio,
-            title: "System",
+            title: String(localized: "System"),
             offSystemImage: "speaker.slash",
             spectrum: monitor.systemAudio,
             isRecording: isRecording,
@@ -175,7 +175,7 @@ private struct CompactBadgeAudioTiles: View {
 
         CompactBadgeAudioToggle(
             isOn: $settings.captureMicrophone,
-            title: "Mic",
+            title: String(localized: "Mic"),
             offSystemImage: "mic.slash",
             spectrum: monitor.microphone,
             isRecording: isRecording,

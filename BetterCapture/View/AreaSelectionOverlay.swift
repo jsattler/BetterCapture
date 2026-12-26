@@ -440,7 +440,7 @@ final class AreaSelectionView: NSView {
         let evenWidth = Int(ceil(pixelWidth / 2) * 2)
         let evenHeight = Int(ceil(pixelHeight / 2) * 2)
 
-        let text = "\(evenWidth) x \(evenHeight)"
+        let text = String(localized: "\(evenWidth) x \(evenHeight)", comment: "Width by height of the selected area in pixels")
         let attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
             .foregroundColor: NSColor.white
@@ -488,13 +488,13 @@ final class AreaSelectionView: NSView {
         let container = NSView()
 
         let confirm = makeActionButton(
-            title: "Confirm",
+            title: String(localized: "Confirm"),
             textColor: .systemGreen,
             action: #selector(confirmButtonClicked)
         )
 
         let cancel = makeActionButton(
-            title: "Cancel",
+            title: String(localized: "Cancel"),
             textColor: .systemRed,
             action: #selector(cancelButtonClicked)
         )

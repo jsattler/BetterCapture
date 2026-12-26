@@ -160,7 +160,7 @@ struct MenuBarView: View {
 
 /// A styled action button for menu bar window with hover effect
 struct MenuBarActionButton: View {
-    let title: String
+    let title: LocalizedStringKey
     var systemImage: String?
     var accentColor: Color = .primary
     var isDisabled: Bool = false
@@ -226,8 +226,13 @@ struct ContentSelectionButton: View {
         }
     }
 
-    private var buttonLabel: String {
-        hasActiveSelection ? "Change \(mode.label.split(separator: " ").last, default: "Content")..." : "\(mode.label)..."
+    private var buttonLabel: LocalizedStringKey {
+        switch (mode, hasActiveSelection) {
+        case (.pickContent, false): "Pick Content..."
+        case (.pickContent, true): "Change Content..."
+        case (.selectArea, false): "Select Area..."
+        case (.selectArea, true): "Change Area..."
+        }
     }
 
     var body: some View {
@@ -386,7 +391,7 @@ struct PermissionStatusBanner: View {
 
 /// A single permission row with status and action button
 struct PermissionRow: View {
-    let title: String
+    let title: LocalizedStringKey
     let isGranted: Bool
     let action: () -> Void
     @State private var isHovered = false

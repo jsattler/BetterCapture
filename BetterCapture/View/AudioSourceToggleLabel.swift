@@ -7,7 +7,7 @@ import SwiftUI
 
 /// The label of an audio source toggle in the settings window, with its sound indicator
 struct AudioSourceToggleLabel: View {
-    let title: String
+    let title: LocalizedStringKey
     let spectrum: AudioSpectrum
     let isEnabled: Bool
 
