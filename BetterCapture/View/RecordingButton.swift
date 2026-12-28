@@ -22,22 +22,20 @@ struct RecordingButton: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Button(
-                pauseTitle,
-                systemImage: isPaused ? "play.fill" : "pause.fill",
-                action: pauseAction
-            )
-            .labelStyle(.iconOnly)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(isPaused ? Color.orange : Color.primary)
-            .frame(width: 28, height: 28)
-            .background(
-                isPaused
-                    ? Color.orange.opacity(isPauseHovered ? 0.2 : 0.12)
-                    : Color.gray.opacity(isPauseHovered ? 0.2 : 0.12),
-                in: .circle
-            )
-            .contentShape(.circle)
+            Button(action: pauseAction) {
+                Label(pauseTitle, systemImage: isPaused ? "play.fill" : "pause.fill")
+                    .labelStyle(.iconOnly)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(isPaused ? Color.orange : Color.primary)
+                    .frame(width: 28, height: 28)
+                    .background(
+                        isPaused
+                            ? Color.orange.opacity(isPauseHovered ? 0.2 : 0.12)
+                            : Color.gray.opacity(isPauseHovered ? 0.2 : 0.12),
+                        in: .circle
+                    )
+                    .contentShape(.circle)
+            }
             .buttonStyle(.plain)
             .padding(.leading, 12)
             .padding(.trailing, 6)
