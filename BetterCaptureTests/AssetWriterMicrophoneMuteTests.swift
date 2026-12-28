@@ -10,7 +10,7 @@ import Testing
 /// Records a tone with the microphone and checks which parts of it end up in the file, and where
 extension AssetWriterTests {
 
-    /// Whether the microphone keeps delivering samples while muted, or has been released
+    /// Whether the microphone keeps delivering samples while muted, or was disconnected
     @Test(arguments: [true, false])
     func mutedMicrophoneIsSilentAndStaysInSync(deliversWhileMuted: Bool) async throws {
         let url = try await recordMicrophoneTone(seconds: 4, deliversWhileMuted: deliversWhileMuted) { writer in

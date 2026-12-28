@@ -74,9 +74,7 @@ private struct CameraOverlayRecordingControls: View {
             }
 
             Button {
-                Task {
-                    await viewModel.toggleMicrophoneMute()
-                }
+                viewModel.toggleMicrophoneMute()
             } label: {
                 CameraOverlayTile(
                     title: String(localized: "Mic"),

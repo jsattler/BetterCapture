@@ -178,9 +178,7 @@ private struct CompactBadgeAudioTiles: View {
 
         if viewModel.canMuteMicrophone {
             Button {
-                Task {
-                    await viewModel.toggleMicrophoneMute()
-                }
+                viewModel.toggleMicrophoneMute()
             } label: {
                 CompactBadgeAudioTile(
                     title: String(localized: "Mic"),

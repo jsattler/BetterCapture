@@ -232,9 +232,7 @@ struct MicrophoneMuteButton: View {
             accentColor: viewModel.isMicrophoneMuted ? .red : .primary,
             isDisabled: !viewModel.canMuteMicrophone
         ) {
-            Task {
-                await viewModel.toggleMicrophoneMute()
-            }
+            viewModel.toggleMicrophoneMute()
         }
     }
 }

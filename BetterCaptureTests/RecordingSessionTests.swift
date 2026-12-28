@@ -89,11 +89,11 @@ struct RecordingSessionTests {
         #expect(session.state == .recording)
     }
 
-    @Test func recordingWithoutMicrophoneCannotBeMuted() async {
+    @Test func recordingWithoutMicrophoneCannotBeMuted() {
         let session = makeSession()
         #expect(!session.recordsMicrophone)
 
-        await session.setMicrophoneMuted(true)
+        session.setMicrophoneMuted(true)
         #expect(!session.isMicrophoneMuted)
     }
 

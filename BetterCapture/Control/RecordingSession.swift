@@ -221,25 +221,10 @@ final class RecordingSession {
 
     /// Mutes or unmutes the microphone. The recording keeps running and its microphone track
     /// goes on with silence, so all tracks stay in sync.
-    func setMicrophoneMuted(_ isMuted: Bool) async {
+    func setMicrophoneMuted(_ isMuted: Bool) {
         guard isActive, recordsMicrophone, isMuted != isMicrophoneMuted else { return }
-        applyMicrophoneMute(isMuted)
-
-        do {
-            try await captureEngine.setMicrophoneMuted(isMuted)
-        } catch {
-            logger.error("Failed to \(isMuted ? "release" : "open") the microphone: \(error.localizedDescription)")
-
-            // Without the microphone the track stays silent, so don't pretend otherwise. A
-            // microphone that couldn't be released is still kept out by the writer.
-            if !isMuted, isActive {
-                applyMicrophoneMute(true)
-            }
-        }
-    }
-
-    private func applyMicrophoneMute(_ isMuted: Bool) {
         isMicrophoneMuted = isMuted
+        captureEngine.setMicrophoneMuted(isMuted)
         silenceTask?.cancel()
         silenceTask = nil
 

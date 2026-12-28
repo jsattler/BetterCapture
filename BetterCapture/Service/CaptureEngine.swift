@@ -8,6 +8,7 @@
 import Foundation
 import ScreenCaptureKit
 import OSLog
+import Synchronization
 
 /// Delegate protocol for receiving capture events (non-sample buffer events)
 @MainActor
@@ -39,6 +40,8 @@ final class CaptureEngine: NSObject {
     /// Meters the recorded audio for the sound indicators - accessed from capture queue, hence nonisolated
     /// Like the sample buffer delegate, it must be set before starting capture
     nonisolated(unsafe) var audioLevelMeter: AudioLevelMeter?
+
+    nonisolated private let isMicrophoneMuted = Mutex(false)
 
     private(set) var contentFilter: SCContentFilter?
     private(set) var isCapturing = false
@@ -188,10 +191,13 @@ final class CaptureEngine: NSObject {
         logger.info("Capture stopped successfully")
     }
 
-    /// Releases the microphone while the capture keeps running, or opens it again
-    func setMicrophoneMuted(_ isMuted: Bool) async throws {
-        try await microphoneFollower?.setMuted(isMuted)
-        logger.info("Microphone \(isMuted ? "released" : "opened")")
+    /// Keeps the microphone out of the sound indicators while it's muted.
+    ///
+    /// The microphone itself stays open: a running stream ignores `captureMicrophone = false` and
+    /// keeps delivering its samples, which ``AssetWriter`` drops.
+    func setMicrophoneMuted(_ isMuted: Bool) {
+        isMicrophoneMuted.withLock { $0 = isMuted }
+        logger.info("Microphone \(isMuted ? "muted" : "unmuted")")
     }
 
     /// Updates the content filter for an active stream
@@ -362,7 +368,9 @@ extension CaptureEngine: SCStreamOutput {
             audioLevelMeter?.ingest(sampleBuffer, from: .systemAudio)
         case .microphone:
             sampleBufferDelegate?.captureEngine(self, didOutputMicrophoneSampleBuffer: sampleBuffer)
-            audioLevelMeter?.ingest(sampleBuffer, from: .microphone)
+            if !isMicrophoneMuted.withLock({ $0 }) {
+                audioLevelMeter?.ingest(sampleBuffer, from: .microphone)
+            }
         @unknown default:
             break
         }

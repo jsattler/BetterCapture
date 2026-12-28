@@ -77,23 +77,6 @@ final class MicrophoneDeviceFollower {
         }
     }
 
-    /// Releases the microphone, or opens it again on the device it should now be capturing.
-    ///
-    /// Device changes in the meantime keep a released microphone released, as they are applied
-    /// to the same configuration.
-    func setMuted(_ isMuted: Bool) async throws {
-        configuration.captureMicrophone = !isMuted
-        do {
-            try await stream.updateConfiguration(configuration)
-        } catch {
-            // The recording counts as muted again, so the next device change must not open it
-            if !isMuted {
-                configuration.captureMicrophone = false
-            }
-            throw error
-        }
-    }
-
     /// Switches the stream to the device it should now be capturing, if that changed.
     private func followInputChange() async {
         guard let deviceID = preferredDeviceID(), deviceID != currentDeviceID else { return }

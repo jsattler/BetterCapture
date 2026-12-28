@@ -196,9 +196,9 @@ final class RecorderViewModel {
 
     /// Mutes or unmutes the microphone in the active recording, without changing the setting
     /// for the next one.
-    func toggleMicrophoneMute() async {
+    func toggleMicrophoneMute() {
         guard canMuteMicrophone, let currentSession else { return }
-        await currentSession.setMicrophoneMuted(!currentSession.isMicrophoneMuted)
+        currentSession.setMicrophoneMuted(!currentSession.isMicrophoneMuted)
     }
 
     /// Presents the system content sharing picker
