@@ -49,6 +49,15 @@ struct RecorderViewModelTests {
         #expect(viewModel.isPresenterOverlayActive == false)
     }
 
+    @Test func cameraOverlayStaysAsIsWithoutContent() async {
+        let viewModel = RecorderViewModel()
+        let mode = viewModel.settings.presenterOverlayMode
+        #expect(viewModel.canToggleCameraOverlay == false)
+
+        await viewModel.toggleCameraOverlay()
+        #expect(viewModel.settings.presenterOverlayMode == mode)
+    }
+
     @Test func lastErrorIsNilByDefault() {
         let viewModel = RecorderViewModel()
         #expect(viewModel.lastError == nil)

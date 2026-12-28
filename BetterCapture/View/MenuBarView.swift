@@ -60,6 +60,11 @@ struct MenuBarView: View {
                 .padding(.top, 8)
             }
 
+            // Stays enabled while recording, unlike the mode in the settings below
+            if viewModel.canToggleCameraOverlay {
+                CameraOverlayButton(viewModel: viewModel)
+            }
+
             MenuBarDivider()
 
             // Content Selection
@@ -199,6 +204,28 @@ struct MenuBarActionButton: View {
         )
         .onHover { hovering in
             isHovered = hovering
+        }
+    }
+}
+
+// MARK: - Camera Overlay Button
+
+/// Turns BetterCapture's camera overlay on or off
+struct CameraOverlayButton: View {
+    let viewModel: RecorderViewModel
+
+    private var isOn: Bool {
+        viewModel.settings.presenterOverlayMode == .app
+    }
+
+    var body: some View {
+        MenuBarActionButton(
+            title: isOn ? "Turn Off Camera Overlay" : "Turn On Camera Overlay",
+            systemImage: isOn ? "video.slash" : "video"
+        ) {
+            Task {
+                await viewModel.toggleCameraOverlay()
+            }
         }
     }
 }
