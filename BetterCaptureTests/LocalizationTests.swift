@@ -9,7 +9,7 @@ import Testing
 
 @MainActor
 struct LocalizationTests {
-    private nonisolated static let translations = ["de", "es", "fr", "pl", "pt-BR", "zh-Hans"]
+    nonisolated private static let translations = ["de", "es", "fr", "pl", "pt-BR", "zh-Hans"]
 
     private let app = Bundle(for: NotificationService.self)
 
