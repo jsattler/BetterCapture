@@ -190,7 +190,7 @@ private struct CompactBadgeAudioTiles: View {
                     isPaused: isPaused
                 )
             }
-            .help(viewModel.isMicrophoneMuted ? LocalizedStringKey("Unmute Microphone") : LocalizedStringKey("Mute Microphone"))
+            .help(viewModel.microphoneMuteTitle)
         } else {
             CompactBadgeAudioToggle(
                 isOn: $settings.captureMicrophone,

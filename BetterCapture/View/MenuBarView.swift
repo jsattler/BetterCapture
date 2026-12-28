@@ -209,19 +209,26 @@ struct MenuBarActionButton: View {
 
 // MARK: - Microphone Mute Button
 
+/// How the buttons that mute the microphone describe themselves
+extension RecorderViewModel {
+    var microphoneMuteTitle: LocalizedStringKey {
+        guard canMuteMicrophone else { return "Microphone Not Recorded" }
+        return isMicrophoneMuted ? "Unmute Microphone" : "Mute Microphone"
+    }
+
+    var microphoneMuteSymbol: String {
+        canMuteMicrophone && !isMicrophoneMuted ? "mic" : "mic.slash.fill"
+    }
+}
+
 /// Mutes or unmutes the microphone while recording
 struct MicrophoneMuteButton: View {
     let viewModel: RecorderViewModel
 
-    private var title: LocalizedStringKey {
-        guard viewModel.canMuteMicrophone else { return "Microphone Not Recorded" }
-        return viewModel.isMicrophoneMuted ? "Unmute Microphone" : "Mute Microphone"
-    }
-
     var body: some View {
         MenuBarActionButton(
-            title: title,
-            systemImage: viewModel.canMuteMicrophone && !viewModel.isMicrophoneMuted ? "mic" : "mic.slash.fill",
+            title: viewModel.microphoneMuteTitle,
+            systemImage: viewModel.microphoneMuteSymbol,
             accentColor: viewModel.isMicrophoneMuted ? .red : .primary,
             isDisabled: !viewModel.canMuteMicrophone
         ) {
