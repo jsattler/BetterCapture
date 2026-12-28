@@ -243,6 +243,11 @@
 				en,
 				Base,
 				"zh-Hans",
+				de,
+				fr,
+				pl,
+				es,
+				"pt-BR",
 			);
 			mainGroup = 6C0990A62F2BE0C100D48100;
 			minimizedProjectReferenceProxies = 1;

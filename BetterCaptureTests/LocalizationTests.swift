@@ -9,6 +9,8 @@ import Testing
 
 @MainActor
 struct LocalizationTests {
+    nonisolated private static let translations = ["de", "es", "fr", "pl", "pt-BR", "zh-Hans"]
+
     private let app = Bundle(for: NotificationService.self)
 
     private func bundle(for language: String) throws -> Bundle {
@@ -16,13 +18,14 @@ struct LocalizationTests {
         return try #require(Bundle(url: url))
     }
 
-    @Test func permissionDescriptionsAreInAppBundle() throws {
+    @Test(arguments: translations)
+    func permissionDescriptionsAreInAppBundle(language: String) throws {
         #expect(app.developmentLocalization == "en")
-        #expect(app.localizations.contains("zh-Hans"))
-        let chinese = try bundle(for: "zh-Hans")
+        #expect(app.localizations.contains(language))
+        let localized = try bundle(for: language)
         for key in ["NSMicrophoneUsageDescription", "NSCameraUsageDescription", "NSScreenCaptureUsageDescription"] {
             let source = try #require(app.infoDictionary?[key] as? String)
-            let translated = chinese.localizedString(forKey: key, value: nil, table: "InfoPlist")
+            let translated = localized.localizedString(forKey: key, value: nil, table: "InfoPlist")
             #expect(translated != key)
             #expect(translated != source)
             #expect(translated.contains("BetterCapture"))
@@ -50,9 +53,10 @@ struct LocalizationTests {
         #expect(body == "已将部分录制保存至 Demo 50%.mov\n录制意外停止")
     }
 
-    @Test func localizesAppErrorsOnlyForPresentation() throws {
+    @Test(arguments: translations)
+    func localizesAppErrorsOnlyForPresentation(language: String) throws {
         let english = try bundle(for: "en")
-        let chinese = try bundle(for: "zh-Hans")
+        let localized = try bundle(for: language)
         let errors: [Error] = [
             CaptureError.noContentFilterSelected, CaptureError.failedToCreateStream, CaptureError.captureAlreadyRunning,
             CaptureError.screenRecordingPermissionDenied, CaptureError.microphonePermissionDenied,
@@ -62,8 +66,12 @@ struct LocalizationTests {
         ]
         for error in errors {
             #expect(error.recordingNotificationDescription(bundle: english) == error.localizedDescription)
-            #expect(error.recordingNotificationDescription(bundle: chinese) != error.localizedDescription)
+            #expect(error.recordingNotificationDescription(bundle: localized) != error.localizedDescription)
         }
+    }
+
+    @Test func writerErrorKeepsUnderlyingReason() throws {
+        let chinese = try bundle(for: "zh-Hans")
         let underlying = NSError(domain: "test", code: 1, userInfo: [NSLocalizedDescriptionKey: "Disk 50% full"])
         let writer = AssetWriterError.writingFailed(underlying)
         #expect(writer.recordingNotificationDescription(bundle: chinese) == "写入失败：Disk 50% full")

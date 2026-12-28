@@ -115,7 +115,10 @@ This document outlines the manual testing matrix for BetterCapture. These tests 
 - Window and application captures record system audio through a second, full-display stream, so
   audio is never scoped to the selected content
 
-## Localization smoke test (English and Simplified Chinese)
+## Localization smoke test
+
+BetterCapture is available in English, German, French, Polish, Spanish, Brazilian Portuguese and
+Simplified Chinese.
 
 Run a development build in each language using the Xcode scheme's App Language setting. The source
 string inventory is the key set in [Localizable.xcstrings](../BetterCapture/Localizable.xcstrings)
@@ -130,8 +133,7 @@ control responses keep the original descriptions.
 | Selection and overlays | Pick/change content and area, live preview, confirm/cancel, pixel dimensions, and camera overlay controls. Enter/Escape and recording shortcuts should still work. |
 | Notifications and permissions | Saved, interrupted and unavailable-audio messages; Finder action and system usage descriptions. Use a filename with spaces and `%` and verify the filename and error remain distinct. |
 
-Device names, paths, brands, codec identifiers and the recording clock are not translated. There
-are no count-dependent sentences in the app catalogs: frame rate is a unit label and area size
-is a pair of dimensions. When adding new messages, preserve placeholder types and translate whole
+Device names, paths, brands, codec identifiers, area dimensions and the recording clock are not translated. There
+are no count-dependent sentences in the app catalogs: frame rate is a unit label. When adding new messages, preserve placeholder types and translate whole
 sentences rather than joining translated fragments. `LocalizationTests` exercises the bundled
 permission text, frame-rate formatting, the interrupted-recording message and English error fallback.
