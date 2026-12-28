@@ -31,19 +31,20 @@ This document outlines the manual testing matrix for BetterCapture. These tests 
 | 23  | Window capture hears other apps     | Single window (app A)                 | H.264       | System audio only  | SDR           | App B's audio is in the recording                   | Play audio in app B throughout     |
 | 24  | Application capture hears other apps | Application group (app A)            | H.264       | System audio only  | SDR           | App B's audio is in the recording                   | Play audio in app B throughout     |
 | 25  | Window shadow toggle                | Single window (floating on desktop)   | H.264       | No audio           | SDR           | Drop shadow absent when the toggle is off, present when on | Test `showWindowShadows`     |
+| 26  | Camera overlay border               | Full display                          | H.264       | System + Mic mix   | SDR           | Border lights up when speaking, dark in silence and while paused, not visible in the recording | Before recording, the microphone stays off |
 
 ## Test Coverage Summary
 
 ### Content Sources (3 types)
 
-- **Full Display**: Tests 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 20, 21
+- **Full Display**: Tests 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 20, 21, 26
 - **Single Window**: Tests 2, 14, 23, 25
 - **Application Group**: Tests 3, 22, 24
 - **Custom Area**: Tests 7, 19
 
 ### Video Codecs (4 types)
 
-- **H.264**: Tests 1, 6, 8, 9, 10, 11, 13, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
+- **H.264**: Tests 1, 6, 8, 9, 10, 11, 13, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26
 - **HEVC (H.265)**: Tests 2, 7, 12, 14, 15
 - **ProRes 422**: Tests 3, 5
 - **ProRes 4444**: Test 4
@@ -52,14 +53,14 @@ This document outlines the manual testing matrix for BetterCapture. These tests 
 
 - **System Audio Only**: Tests 1, 6, 7, 10, 11, 12, 17, 20, 21, 23, 24
 - **Microphone Only**: Test 8
-- **System + Microphone Mix**: Tests 3, 13, 18
+- **System + Microphone Mix**: Tests 3, 13, 18, 26
 - **No Audio**: Tests 2, 4, 5, 9, 14, 15, 16, 19, 22, 25
 
 ### Special Features
 
 - **HDR Recording**: Test 5
 - **Alpha Channel**: Test 4
-- **Presenter Overlay**: Test 13
+- **Presenter Overlay**: Tests 13, 26
 - **PCM Audio**: Test 17
 - **High/Native Frame Rates**: Tests 14, 15
 - **Content Filters**: Tests 16, 22, 25

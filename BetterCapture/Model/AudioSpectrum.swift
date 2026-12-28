@@ -14,6 +14,8 @@ nonisolated struct AudioSpectrum: Equatable {
     static let maximumDecibels: Float = -40
     /// The smallest level a bar shows while there is a spectrum, so silence still reads as live
     static let minimumBarLevel: Float = 0.05
+    /// The level up to which sound counts as background noise in ``voiceLevel``
+    static let noiseLevel: Float = 0.5
 
     /// Levels in `0...1`, from low to high frequencies. Empty when nothing is coming in.
     private(set) var levels: [Float]
@@ -30,6 +32,12 @@ nonisolated struct AudioSpectrum: Equatable {
         guard magnitude > 0 else { return 0 }
         let decibels = 20 * log10(magnitude)
         return min(max((decibels - minimumDecibels) / (maximumDecibels - minimumDecibels), 0), 1)
+    }
+
+    /// How strongly a voice comes in, in `0...1`. Background noise counts as silence.
+    var voiceLevel: Float {
+        guard let loudest = levels.max() else { return 0 }
+        return max(0, (loudest - Self.noiseLevel) / (1 - Self.noiseLevel))
     }
 
     /// The spectrum faded towards silence, used while no new audio arrives.

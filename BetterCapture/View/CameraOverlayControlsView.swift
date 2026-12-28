@@ -9,7 +9,7 @@ import SwiftUI
 ///
 /// It lives in a panel that is kept out of recordings, see ``CameraOverlayCoordinator``.
 /// Dragging it moves the overlay, dragging its outline resizes it, and on hover while
-/// recording it shows stop and pause.
+/// recording it shows stop and pause. The outline lights up when the microphone picks up a voice.
 struct CameraOverlayControlsView: View {
     let viewModel: RecorderViewModel
     /// Called repeatedly while the outline is dragged
@@ -31,6 +31,11 @@ struct CameraOverlayControlsView: View {
                 .contentShape(shape)
                 .gesture(WindowDragGesture())
                 .padding(CameraOverlayGeometry.resizeHandleInset)
+
+            if viewModel.isRecording && !viewModel.isPaused {
+                CameraOverlayVoiceBorder(shape: shape, monitor: viewModel.audioLevelMonitor)
+                    .padding(CameraOverlayGeometry.resizeHandleInset)
+            }
 
             CameraOverlayResizeRing(shape: shape, onResize: onResize, onResizeEnd: onResizeEnd)
 
@@ -96,6 +101,28 @@ private struct CameraOverlayTile: View {
                 .minimumScaleFactor(0.8)
         }
         .frame(width: 50, height: 38)
+    }
+}
+
+// MARK: - Voice Border
+
+/// Lights up the overlay's outline while the microphone picks up a voice, the louder the brighter
+private struct CameraOverlayVoiceBorder: View {
+    let shape: CameraOverlayShape
+    let monitor: AudioLevelMonitor
+
+    var body: some View {
+        shape
+            .stroke(.green, lineWidth: 3)
+            .shadow(color: .green, radius: 3)
+            .opacity(opacity)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    /// In steps, so it isn't redrawn for changes nobody can see
+    private var opacity: Double {
+        (Double(monitor.microphone.voiceLevel) * 16).rounded() / 16 * 0.8
     }
 }
 

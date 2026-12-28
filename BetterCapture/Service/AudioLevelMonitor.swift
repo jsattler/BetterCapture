@@ -11,6 +11,8 @@ import Observation
 /// While recording, the capture engine feeds ``meter`` with the audio it records. While idle,
 /// the monitor captures the enabled sources itself, but only while a view showing the
 /// indicators is visible: such views call ``beginMonitoring()`` and ``endMonitoring()``.
+/// Views that only show the levels of a recording call ``beginMonitoringRecordings()`` and
+/// ``endMonitoringRecordings()``, which never open a device.
 @MainActor
 @Observable
 final class AudioLevelMonitor {
@@ -28,6 +30,7 @@ final class AudioLevelMonitor {
     @ObservationIgnored private let microphoneSource: MicrophoneLevelSource
 
     @ObservationIgnored private var viewerCount = 0
+    @ObservationIgnored private var recordingViewerCount = 0
     @ObservationIgnored private var isRecording = false
     @ObservationIgnored private var updateTask: Task<Void, Never>?
     @ObservationIgnored private var sampleTask: Task<Void, Never>?
@@ -56,7 +59,7 @@ final class AudioLevelMonitor {
     func beginMonitoring() {
         viewerCount += 1
         guard viewerCount == 1 else { return }
-        startSampling()
+        updateSampling()
         updateSources()
     }
 
@@ -65,8 +68,21 @@ final class AudioLevelMonitor {
         guard viewerCount > 0 else { return }
         viewerCount -= 1
         guard viewerCount == 0 else { return }
-        stopSampling()
+        updateSampling()
         updateSources()
+    }
+
+    /// Call when a view showing only the levels of recordings appears
+    func beginMonitoringRecordings() {
+        recordingViewerCount += 1
+        updateSampling()
+    }
+
+    /// Call when a view showing only the levels of recordings disappears
+    func endMonitoringRecordings() {
+        guard recordingViewerCount > 0 else { return }
+        recordingViewerCount -= 1
+        updateSampling()
     }
 
     // MARK: - Recording
@@ -74,6 +90,7 @@ final class AudioLevelMonitor {
     /// Stops the idle sources, so they are released before the recording opens the devices
     func recordingWillStart() async {
         isRecording = true
+        updateSampling()
         updateSources()
         await updateTask?.value
     }
@@ -81,10 +98,25 @@ final class AudioLevelMonitor {
     /// Resumes the idle sources if a view is still showing the indicators
     func recordingDidStop() {
         isRecording = false
+        updateSampling()
         updateSources()
     }
 
     // MARK: - Sampling
+
+    /// Whether the levels are being updated
+    var isSampling: Bool { sampleTask != nil }
+
+    private func updateSampling() {
+        let isNeeded = viewerCount > 0 || (isRecording && recordingViewerCount > 0)
+        guard isNeeded != isSampling else { return }
+
+        if isNeeded {
+            startSampling()
+        } else {
+            stopSampling()
+        }
+    }
 
     private func startSampling() {
         sampleTask = Task { [weak self] in
