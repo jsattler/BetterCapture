@@ -149,14 +149,17 @@ private struct CompactBadgeRecordingControls: View {
 /// Toggles for system audio and the microphone, with the source's volume in the background.
 ///
 /// The sources can't change during a recording, so the toggles turn into plain tiles then.
+/// A recorded microphone can still be muted.
 private struct CompactBadgeAudioTiles: View {
     @Bindable var settings: SettingsStore
+    let viewModel: RecorderViewModel
     let monitor: AudioLevelMonitor
     let isRecording: Bool
     let isPaused: Bool
 
     init(viewModel: RecorderViewModel) {
         settings = viewModel.settings
+        self.viewModel = viewModel
         monitor = viewModel.audioLevelMonitor
         isRecording = viewModel.isRecording
         isPaused = viewModel.isPaused
@@ -173,15 +176,32 @@ private struct CompactBadgeAudioTiles: View {
         )
         .help("System Audio")
 
-        CompactBadgeAudioToggle(
-            isOn: $settings.captureMicrophone,
-            title: String(localized: "Mic"),
-            offSystemImage: "mic.slash",
-            spectrum: monitor.microphone,
-            isRecording: isRecording,
-            isPaused: isPaused
-        )
-        .help("Microphone")
+        if viewModel.canMuteMicrophone {
+            Button {
+                Task {
+                    await viewModel.toggleMicrophoneMute()
+                }
+            } label: {
+                CompactBadgeAudioTile(
+                    title: String(localized: "Mic"),
+                    offSystemImage: "mic.slash",
+                    spectrum: monitor.microphone,
+                    isOn: !viewModel.isMicrophoneMuted,
+                    isPaused: isPaused
+                )
+            }
+            .help(viewModel.isMicrophoneMuted ? LocalizedStringKey("Unmute Microphone") : LocalizedStringKey("Mute Microphone"))
+        } else {
+            CompactBadgeAudioToggle(
+                isOn: $settings.captureMicrophone,
+                title: String(localized: "Mic"),
+                offSystemImage: "mic.slash",
+                spectrum: monitor.microphone,
+                isRecording: isRecording,
+                isPaused: isPaused
+            )
+            .help("Microphone")
+        }
     }
 }
 

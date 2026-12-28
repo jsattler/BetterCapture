@@ -33,6 +33,11 @@ final class RecordingSession {
     private(set) var error: Error?
     /// Whether Presenter Overlay is currently active (camera composited into stream)
     private(set) var isPresenterOverlayActive = false
+    /// Whether the recording has a microphone track, which is decided when it starts
+    private(set) var recordsMicrophone = false
+    /// Whether the microphone track is silent for now. Unlike the setting to capture the
+    /// microphone, this only concerns this recording.
+    private(set) var isMicrophoneMuted = false
 
     /// Recorded time so far, excluding time spent paused
     var duration: TimeInterval {
@@ -54,6 +59,7 @@ final class RecordingSession {
     private let selectionBorderFrame = SelectionBorderFrame()
     private var clock = RecordingClock()
     private var durationTask: Task<Void, Never>?
+    private var silenceTask: Task<Void, Never>?
 
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "BetterCapture", category: "RecordingSession")
 
@@ -133,6 +139,7 @@ final class RecordingSession {
 
         startedAt = .now
         clock = RecordingClock(startedAt: startedAt)
+        recordsMicrophone = settings.captureMicrophone
 
         if let sourceRect, let screen {
             selectionBorderFrame.show(screenRect: Self.screenRect(for: sourceRect, on: screen))
@@ -156,6 +163,8 @@ final class RecordingSession {
         endedAt = .now
         durationTask?.cancel()
         durationTask = nil
+        silenceTask?.cancel()
+        silenceTask = nil
         selectionBorderFrame.dismiss()
 
         defer { settings.stopAccessingOutputDirectory() }
@@ -208,6 +217,44 @@ final class RecordingSession {
         clock.resume()
         assetWriter.resume()
         state = .recording
+    }
+
+    /// Mutes or unmutes the microphone. The recording keeps running and its microphone track
+    /// goes on with silence, so all tracks stay in sync.
+    func setMicrophoneMuted(_ isMuted: Bool) async {
+        guard isActive, recordsMicrophone, isMuted != isMicrophoneMuted else { return }
+        applyMicrophoneMute(isMuted)
+
+        do {
+            try await captureEngine.setMicrophoneMuted(isMuted)
+        } catch {
+            logger.error("Failed to \(isMuted ? "release" : "open") the microphone: \(error.localizedDescription)")
+
+            // Without the microphone the track stays silent, so don't pretend otherwise. A
+            // microphone that couldn't be released is still kept out by the writer.
+            if !isMuted, isActive {
+                applyMicrophoneMute(true)
+            }
+        }
+    }
+
+    private func applyMicrophoneMute(_ isMuted: Bool) {
+        isMicrophoneMuted = isMuted
+        silenceTask?.cancel()
+        silenceTask = nil
+
+        guard isMuted else {
+            assetWriter.unmuteMicrophone()
+            return
+        }
+
+        assetWriter.muteMicrophone()
+        silenceTask = Task { [assetWriter] in
+            while !Task.isCancelled {
+                assetWriter.fillMutedMicrophone()
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
     }
 
     /// Returns once the recording has ended, however it ends

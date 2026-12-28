@@ -142,7 +142,7 @@ extension AssetWriter {
     /// Appends silence from the end of the track up to `time`, in chunks, for as long as
     /// the input accepts data.
     /// - Returns: Whether the track now reaches `time`.
-    private func fillWithSilence(
+    func fillWithSilence(
         _ input: AVAssetWriterInput, upTo time: CMTime, matching formatDescription: CMFormatDescription, label: String
     ) -> Bool {
         let track = ObjectIdentifier(input)

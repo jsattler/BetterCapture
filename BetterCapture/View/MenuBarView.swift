@@ -60,6 +60,10 @@ struct MenuBarView: View {
                 .padding(.top, 8)
             }
 
+            if isRecording {
+                MicrophoneMuteButton(viewModel: viewModel)
+            }
+
             MenuBarDivider()
 
             // Content Selection
@@ -199,6 +203,31 @@ struct MenuBarActionButton: View {
         )
         .onHover { hovering in
             isHovered = hovering
+        }
+    }
+}
+
+// MARK: - Microphone Mute Button
+
+/// Mutes or unmutes the microphone while recording
+struct MicrophoneMuteButton: View {
+    let viewModel: RecorderViewModel
+
+    private var title: LocalizedStringKey {
+        guard viewModel.canMuteMicrophone else { return "Microphone Not Recorded" }
+        return viewModel.isMicrophoneMuted ? "Unmute Microphone" : "Mute Microphone"
+    }
+
+    var body: some View {
+        MenuBarActionButton(
+            title: title,
+            systemImage: viewModel.canMuteMicrophone && !viewModel.isMicrophoneMuted ? "mic" : "mic.slash.fill",
+            accentColor: viewModel.isMicrophoneMuted ? .red : .primary,
+            isDisabled: !viewModel.canMuteMicrophone
+        ) {
+            Task {
+                await viewModel.toggleMicrophoneMute()
+            }
         }
     }
 }

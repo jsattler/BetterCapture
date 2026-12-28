@@ -61,6 +61,15 @@ final class RecorderViewModel {
         state == .paused
     }
 
+    /// Whether the current recording has a microphone track that can be muted
+    var canMuteMicrophone: Bool {
+        isRecording && currentSession?.recordsMicrophone == true
+    }
+
+    var isMicrophoneMuted: Bool {
+        isRecording && currentSession?.isMicrophoneMuted == true
+    }
+
     var canStartRecording: Bool {
         selectedContentFilter != nil && state == .idle
     }
@@ -183,6 +192,13 @@ final class RecorderViewModel {
     private func resumeRecording() {
         currentSession?.resume()
         updateRecordingDuration()
+    }
+
+    /// Mutes or unmutes the microphone in the active recording, without changing the setting
+    /// for the next one.
+    func toggleMicrophoneMute() async {
+        guard canMuteMicrophone, let currentSession else { return }
+        await currentSession.setMicrophoneMuted(!currentSession.isMicrophoneMuted)
     }
 
     /// Presents the system content sharing picker

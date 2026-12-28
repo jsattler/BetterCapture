@@ -188,6 +188,12 @@ final class CaptureEngine: NSObject {
         logger.info("Capture stopped successfully")
     }
 
+    /// Releases the microphone while the capture keeps running, or opens it again
+    func setMicrophoneMuted(_ isMuted: Bool) async throws {
+        try await microphoneFollower?.setMuted(isMuted)
+        logger.info("Microphone \(isMuted ? "released" : "opened")")
+    }
+
     /// Updates the content filter for an active stream
     func updateFilter(_ filter: SCContentFilter) async throws {
         contentFilter = filter
