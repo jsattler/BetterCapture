@@ -18,8 +18,10 @@ struct CommandLineSettingsView: View {
                 Toggle("Allow Command-Line Control", isOn: $settings.allowCommandLineControl)
             } footer: {
                 SettingsFooter(
-                    "Lets scripts and AI agents start and stop recordings with the bettercapture command, without the picker. "
-                        + "Any app on this Mac can then record your screen through BetterCapture, so only turn this on if you need it."
+                    """
+                    Lets scripts and AI agents start and stop recordings with the bettercapture command, without the picker. \
+                    Any app on this Mac can then record your screen through BetterCapture, so only turn this on if you need it.
+                    """
                 )
             }
 

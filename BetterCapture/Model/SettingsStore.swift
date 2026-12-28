@@ -151,12 +151,12 @@ enum FrameRate: Int, CaseIterable, Identifiable {
 
     var id: Int { rawValue }
 
-    var displayName: String {
+    func displayName(bundle: Bundle = .main) -> String {
         switch self {
         case .native:
-            return "Native"
+            return String(localized: "Native", bundle: bundle)
         default:
-            return "\(rawValue) fps"
+            return String(localized: "\(rawValue) fps", bundle: bundle)
         }
     }
 
@@ -188,6 +188,14 @@ enum VideoQuality: String, CaseIterable, Identifiable {
     case high = "High"
 
     var id: String { rawValue }
+
+    var label: LocalizedStringResource {
+        switch self {
+        case .low: "Low"
+        case .medium: "Medium"
+        case .high: "High"
+        }
+    }
 
     /// Bits-per-pixel multiplier for H.264
     var h264BitsPerPixel: Double {

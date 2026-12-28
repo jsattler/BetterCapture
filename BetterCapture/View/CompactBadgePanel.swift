@@ -146,7 +146,7 @@ final class CompactBadgeCoordinator: NSObject, NSWindowDelegate {
 
         if isPaused {
             let configuration = NSImage.SymbolConfiguration(paletteColors: [.systemOrange])
-            button.image = NSImage(systemSymbolName: "pause.fill", accessibilityDescription: "Paused")?
+            button.image = NSImage(systemSymbolName: "pause.fill", accessibilityDescription: String(localized: "Paused"))?
                 .withSymbolConfiguration(configuration)
         } else if isRecording {
             button.image = MenuBarTimerImage.make(text: formattedDuration, recordingDuration: recordingDuration)

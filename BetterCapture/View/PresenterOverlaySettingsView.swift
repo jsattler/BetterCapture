@@ -11,7 +11,7 @@ struct PresenterOverlaySettingsView: View {
     let cameraDeviceService: CameraDeviceService
     let permissionService: PermissionService
 
-    private var modeFooter: String {
+    private var modeFooter: LocalizedStringKey {
         switch settings.presenterOverlayMode {
         case .off:
             "Add your camera to recordings with the macOS Presenter Overlay or BetterCapture's own camera overlay."

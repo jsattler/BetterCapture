@@ -55,7 +55,7 @@ final class NotificationService: NSObject {
         // Action to show recording in Finder
         let showInFinderAction = UNNotificationAction(
             identifier: NotificationIdentifier.actionShowInFinder,
-            title: "Show in Finder",
+            title: String(localized: "Show in Finder"),
             options: [.foreground]
         )
 
@@ -102,7 +102,7 @@ final class NotificationService: NSObject {
     func sendRecordingSavedNotification(fileURL: URL) {
         send(
             title: "Recording Saved",
-            body: "Your recording has been saved to \(fileURL.lastPathComponent)",
+            body: String(localized: "Your recording has been saved to \(fileURL.lastPathComponent)"),
             category: NotificationIdentifier.categoryRecordingSaved,
             folderURL: fileURL.deletingLastPathComponent()
         )
@@ -113,7 +113,7 @@ final class NotificationService: NSObject {
     func sendRecordingMissingVideoNotification(fileURL: URL) {
         send(
             title: "Recording Saved Without Video",
-            body: "No video was captured. Only audio was saved to \(fileURL.lastPathComponent)",
+            body: String(localized: "No video was captured. Only audio was saved to \(fileURL.lastPathComponent)"),
             category: NotificationIdentifier.categoryRecordingSaved,
             folderURL: fileURL.deletingLastPathComponent()
         )
@@ -127,7 +127,7 @@ final class NotificationService: NSObject {
     func sendRecordingStartFailedNotification(error: Error) {
         send(
             title: "Can't Start Recording",
-            body: error.localizedDescription,
+            body: error.recordingNotificationDescription(),
             category: NotificationIdentifier.categoryRecordingFailed
         )
     }
@@ -140,15 +140,17 @@ final class NotificationService: NSObject {
         guard let partialFileURL else {
             send(
                 title: "Recording Failed",
-                body: "Your recording could not be saved: \(error.localizedDescription)",
+                body: String(localized: "Your recording could not be saved: \(error.recordingNotificationDescription())"),
                 category: NotificationIdentifier.categoryRecordingFailed
             )
             return
         }
 
+        let filename = partialFileURL.lastPathComponent
+        let reason = error.recordingNotificationDescription()
         send(
             title: "Recording Interrupted",
-            body: "What was recorded so far was saved to \(partialFileURL.lastPathComponent)\n\(error.localizedDescription)",
+            body: String(localized: "What was recorded so far was saved to \(filename)\n\(reason)"),
             category: NotificationIdentifier.categoryRecordingSaved,
             folderURL: partialFileURL.deletingLastPathComponent()
         )
@@ -159,11 +161,15 @@ final class NotificationService: NSObject {
     /// The video recording continues, so this is reported without stopping anything.
     /// - Parameter error: The error that prevented system audio capture, if any
     func sendSystemAudioFailedNotification(error: Error?) {
-        let reason = error.map { ": \($0.localizedDescription)" } ?? ""
+        let body = if let error {
+            String(localized: "Recording continues without system audio: \(error.recordingNotificationDescription())")
+        } else {
+            String(localized: "Recording continues without system audio")
+        }
 
         send(
             title: "System Audio Not Recorded",
-            body: "Recording continues without system audio\(reason)",
+            body: body,
             category: NotificationIdentifier.categoryRecordingFailed
         )
     }
@@ -171,11 +177,15 @@ final class NotificationService: NSObject {
     /// Sends a notification when recording stopped unexpectedly
     /// - Parameter error: Optional error that caused the stop
     func sendRecordingStoppedNotification(error: Error?) {
-        let reason = error.map { ": \($0.localizedDescription)" } ?? ""
+        let body = if let error {
+            String(localized: "Recording stopped unexpectedly: \(error.recordingNotificationDescription())")
+        } else {
+            String(localized: "Recording stopped unexpectedly")
+        }
 
         send(
             title: "Recording Stopped",
-            body: "Recording stopped unexpectedly\(reason)",
+            body: body,
             category: NotificationIdentifier.categoryRecordingFailed
         )
     }
@@ -188,9 +198,9 @@ final class NotificationService: NSObject {
     ///   - body: The notification body
     ///   - category: The category identifier determining the available actions
     ///   - folderURL: Folder to reveal when the notification is clicked, if any
-    private func send(title: String, body: String, category: String, folderURL: URL? = nil) {
+    private func send(title: LocalizedStringResource, body: String, category: String, folderURL: URL? = nil) {
         let content = UNMutableNotificationContent()
-        content.title = title
+        content.title = String(localized: title)
         content.body = body
         content.sound = .default
         content.categoryIdentifier = category
@@ -209,9 +219,9 @@ final class NotificationService: NSObject {
         Task {
             do {
                 try await UNUserNotificationCenter.current().add(request)
-                logger.info("Notification sent: \(title)")
+                logger.info("Notification sent: \(title.key)")
             } catch {
-                logger.error("Failed to send notification '\(title)': \(error.localizedDescription)")
+                logger.error("Failed to send notification '\(title.key)': \(error.localizedDescription)")
             }
         }
     }

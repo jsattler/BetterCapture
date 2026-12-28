@@ -31,7 +31,7 @@ struct SettingsView: View {
                     navigation.visit(pane)
                 } label: {
                     Label {
-                        Text(pane.rawValue)
+                        Text(pane.title)
                             .bold(pane == navigation.current)
                     } icon: {
                         SettingsSidebarIcon(pane: pane)
@@ -76,7 +76,7 @@ struct SettingsView: View {
                     CommandLineSettingsView(settings: settings)
                 }
             }
-            .navigationTitle(navigation.current.rawValue)
+            .navigationTitle(navigation.current.title)
             .toolbar {
                 ToolbarItemGroup(placement: .navigation) {
                     Button("Back", systemImage: "chevron.left") {
@@ -123,7 +123,7 @@ struct ShortcutsSettingsView: View {
 struct VideoSettingsView: View {
     @Bindable var settings: SettingsStore
 
-    private var alphaChannelHelpText: String {
+    private var alphaChannelHelpText: LocalizedStringKey {
         switch settings.videoCodec {
         case .proRes4444:
             return "ProRes 4444 always includes alpha channel support"
@@ -134,7 +134,7 @@ struct VideoSettingsView: View {
         }
     }
 
-    private var hdrHelpText: String {
+    private var hdrHelpText: LocalizedStringKey {
         if settings.videoCodec.supportsHDR {
             return "Enable 10-bit HDR capture for high dynamic range content"
         } else {
@@ -142,7 +142,7 @@ struct VideoSettingsView: View {
         }
     }
 
-    private var qualityHelpText: String {
+    private var qualityHelpText: LocalizedStringKey {
         if settings.videoCodec.supportsQualitySetting {
             return "Controls the video bitrate. Higher quality produces sharper output with larger files"
         } else {
@@ -150,7 +150,7 @@ struct VideoSettingsView: View {
         }
     }
 
-    private let captureNativeResHelpText = """
+    private let captureNativeResHelpText: LocalizedStringKey = """
         When enabled, captures at the display's native pixel resolution. \
         When disabled, captures at the logical (1x) resolution. Has no effect on non-Retina displays
         """
@@ -160,7 +160,7 @@ struct VideoSettingsView: View {
             Section("Recording") {
                 Picker("Frame Rate", selection: $settings.frameRate) {
                     ForEach(FrameRate.allCases) { rate in
-                        Text(rate.displayName).tag(rate)
+                        Text(rate.displayName()).tag(rate)
                     }
                 }
 
@@ -179,7 +179,7 @@ struct VideoSettingsView: View {
 
                 Picker("Container", selection: $settings.containerFormat) {
                     ForEach(ContainerFormat.allCases) { format in
-                        Text(".\(format.rawValue)").tag(format)
+                        Text(verbatim: ".\(format.rawValue)").tag(format)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -187,7 +187,7 @@ struct VideoSettingsView: View {
 
                 Picker("Quality", selection: $settings.videoQuality) {
                     ForEach(VideoQuality.allCases) { quality in
-                        Text(quality.rawValue).tag(quality)
+                        Text(quality.label).tag(quality)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -364,8 +364,8 @@ struct GeneralSettingsView: View {
     /// Opens an NSOpenPanel to select a custom output directory
     private func selectOutputDirectory() {
         let panel = NSOpenPanel()
-        panel.title = "Select Output Directory"
-        panel.message = "Choose where recordings will be saved"
+        panel.title = String(localized: "Select Output Directory")
+        panel.message = String(localized: "Choose where recordings will be saved")
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
@@ -382,7 +382,7 @@ struct GeneralSettingsView: View {
 
 struct AboutSection: View {
     private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? String(localized: "Unknown")
     }
 
     private var gitSHA: String {
@@ -391,14 +391,20 @@ struct AboutSection: View {
 
     var body: some View {
         Section("About") {
-            LabeledContent("Version", value: "v\(appVersion) (\(gitSHA))")
+            LabeledContent("Version") {
+                Text(verbatim: "v\(appVersion) (\(gitSHA))")
+            }
 
             LabeledContent("Website") {
-                Link("jsattler.github.io/BetterCapture", destination: URL(string: "https://jsattler.github.io/BetterCapture")!)
+                Link(destination: URL(string: "https://jsattler.github.io/BetterCapture")!) {
+                    Text(verbatim: "jsattler.github.io/BetterCapture")
+                }
             }
 
             LabeledContent("Source Code") {
-                Link("github.com/jsattler/BetterCapture", destination: URL(string: "https://github.com/jsattler/BetterCapture")!)
+                Link(destination: URL(string: "https://github.com/jsattler/BetterCapture")!) {
+                    Text(verbatim: "github.com/jsattler/BetterCapture")
+                }
             }
         }
     }

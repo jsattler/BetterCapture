@@ -68,7 +68,7 @@ private struct CameraOverlayRecordingControls: View {
                 viewModel.togglePause()
             } label: {
                 CameraOverlayTile(
-                    title: viewModel.isPaused ? "Resume" : "Pause",
+                    title: viewModel.isPaused ? String(localized: "Resume") : String(localized: "Pause"),
                     systemImage: viewModel.isPaused ? "play.circle" : "pause.circle"
                 )
             }

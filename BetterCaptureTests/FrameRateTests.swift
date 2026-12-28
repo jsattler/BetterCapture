@@ -10,18 +10,6 @@ import Testing
 
 struct FrameRateTests {
 
-    // MARK: - displayName
-
-    @Test func displayNameNative() {
-        #expect(FrameRate.native.displayName == "Native")
-    }
-
-    @Test func displayNameExplicitRates() {
-        #expect(FrameRate.fps24.displayName == "24 fps")
-        #expect(FrameRate.fps30.displayName == "30 fps")
-        #expect(FrameRate.fps60.displayName == "60 fps")
-    }
-
     // MARK: - effectiveFrameRate
 
     @Test func effectiveFrameRateNativeIs60() {

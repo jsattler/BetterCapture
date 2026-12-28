@@ -1,0 +1,54 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSCameraUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BetterCapture needs access to your camera to enable Presenter Overlay during screen recordings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BetterCapture 需要访问摄像头，以便在屏幕录制期间使用演讲者叠层。"
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BetterCapture needs access to your microphone to record audio alongside screen captures."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BetterCapture 需要访问麦克风，以便在录制屏幕时同时录制声音。"
+          }
+        }
+      }
+    },
+    "NSScreenCaptureUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BetterCapture needs access to screen recording to capture your screen content."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BetterCapture 需要屏幕录制权限，才能录制屏幕上的内容。"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
