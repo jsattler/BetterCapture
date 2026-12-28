@@ -42,7 +42,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "BetterCapture 需要访问摄像头，以便在屏幕录制期间使用演讲者叠层。"
+            "value": "BetterCapture 需要访问摄像头，以便在屏幕录制期间使用演讲者前置。"
           }
         }
       }

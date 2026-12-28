@@ -362,7 +362,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用 macOS 的演讲者叠层或 BetterCapture 自带的摄像头叠层，在录制中加入摄像头画面。"
+            "value": "使用 macOS 的演讲者前置或 BetterCapture 自带的摄像头叠层，在录制中加入摄像头画面。"
           }
         }
       }
@@ -964,7 +964,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "演讲者叠层需要摄像头权限。请在“系统设置”→“隐私与安全性”→“摄像头”中授权，或关闭演讲者叠层。"
+            "value": "演讲者前置需要摄像头权限。请在“系统设置”→“隐私与安全性”→“摄像头”中授权，或关闭演讲者前置。"
           }
         }
       }
@@ -3376,7 +3376,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始录制后，在菜单栏的“视频”菜单中打开“演讲者叠层”。叠层的位置和大小由 macOS 控制。"
+            "value": "开始录制后，在菜单栏的“视频”菜单中打开“演讲者前置”。叠层的位置和大小由 macOS 控制。"
           }
         }
       }
@@ -3856,7 +3856,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "演讲者叠层"
+            "value": "演讲者前置"
           }
         }
       }
