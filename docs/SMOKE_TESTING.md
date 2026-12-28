@@ -115,7 +115,10 @@ This document outlines the manual testing matrix for BetterCapture. These tests 
 - Window and application captures record system audio through a second, full-display stream, so
   audio is never scoped to the selected content
 
-## Localization smoke test (English and Simplified Chinese)
+## Localization smoke test
+
+BetterCapture is available in English, German, French, Polish, Spanish, Brazilian Portuguese and
+Simplified Chinese.
 
 Run a development build in each language using the Xcode scheme's App Language setting. The source
 string inventory is the key set in [Localizable.xcstrings](../BetterCapture/Localizable.xcstrings)

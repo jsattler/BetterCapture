@@ -93,6 +93,7 @@ private struct CameraOverlayTile: View {
             Text(title)
                 .font(.caption2)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .frame(width: 50, height: 38)
     }

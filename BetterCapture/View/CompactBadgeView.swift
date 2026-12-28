@@ -257,6 +257,7 @@ private struct CompactBadgeTile: View {
             Text(title)
                 .font(.caption)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .frame(width: 64, height: 48)
     }
