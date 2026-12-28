@@ -440,7 +440,7 @@ final class AreaSelectionView: NSView {
         let evenWidth = Int(ceil(pixelWidth / 2) * 2)
         let evenHeight = Int(ceil(pixelHeight / 2) * 2)
 
-        let text = String(localized: "\(evenWidth) x \(evenHeight)", comment: "Width by height of the selected area in pixels")
+        let text = "\(evenWidth) x \(evenHeight)"
         let attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
             .foregroundColor: NSColor.white

@@ -124,47 +124,6 @@
         }
       }
     },
-    "%lld x %lld": {
-      "comment": "Width by height of the selected area in pixels",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld × %lld"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld × %lld"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld × %lld"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld × %lld"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld × %lld"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld × %lld"
-          }
-        }
-      }
-    },
     "A capture session is already in progress.": {
       "comment": "Fixed English description of an app recording error; looked up only when presenting a notification.",
       "extractionState": "manual",

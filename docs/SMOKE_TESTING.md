@@ -133,8 +133,7 @@ control responses keep the original descriptions.
 | Selection and overlays | Pick/change content and area, live preview, confirm/cancel, pixel dimensions, and camera overlay controls. Enter/Escape and recording shortcuts should still work. |
 | Notifications and permissions | Saved, interrupted and unavailable-audio messages; Finder action and system usage descriptions. Use a filename with spaces and `%` and verify the filename and error remain distinct. |
 
-Device names, paths, brands, codec identifiers and the recording clock are not translated. There
-are no count-dependent sentences in the app catalogs: frame rate is a unit label and area size
-is a pair of dimensions. When adding new messages, preserve placeholder types and translate whole
+Device names, paths, brands, codec identifiers, area dimensions and the recording clock are not translated. There
+are no count-dependent sentences in the app catalogs: frame rate is a unit label. When adding new messages, preserve placeholder types and translate whole
 sentences rather than joining translated fragments. `LocalizationTests` exercises the bundled
 permission text, frame-rate formatting, the interrupted-recording message and English error fallback.
