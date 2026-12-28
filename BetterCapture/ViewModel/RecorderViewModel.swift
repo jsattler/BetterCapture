@@ -343,7 +343,7 @@ final class RecorderViewModel {
         // The selection points at a display that is gone, so drop it. The next recording
         // attempt then opens the picker instead of failing the same way again.
         if error as? CaptureError == .selectedDisplayDisconnected {
-            await resetSelection()
+            await clearSelection()
         }
 
         logger.error("Failed to start recording: \(error.localizedDescription)")
@@ -376,8 +376,14 @@ final class RecorderViewModel {
         audioLevelMonitor.recordingDidStop()
     }
 
-    /// Resets the capture selection, removing the border frame and clearing state
+    /// Resets the capture selection, including the display remembered for the next launch
     func resetSelection() async {
+        settings.rememberedDisplayUUID = nil
+        await clearSelection()
+    }
+
+    /// Clears the capture selection, removing the border frame and clearing state
+    private func clearSelection() async {
         selectedSourceRect = nil
         selectedScreenRect = nil
         selectedScreen = nil
@@ -453,6 +459,7 @@ extension RecorderViewModel: ContentPickerDelegate {
         selectionBorderFrame.dismiss()
 
         selectedContentFilter = filter
+        rememberDisplay(of: filter)
         logger.info("Content filter updated")
 
         // Capture a static thumbnail for the preview
@@ -484,6 +491,44 @@ extension RecorderViewModel: ContentPickerDelegate {
             await previewService.stopPreview()
             previewService.clearPreview()
         }
+    }
+}
+
+// MARK: - Remembered Display
+
+extension RecorderViewModel {
+
+    /// Selects the display that was picked last, so a recording can start right after launch.
+    ///
+    /// Unlike a pick, this shows no overlay and captures no thumbnail, so neither the camera nor
+    /// the screen recording indicator turns on before a recording starts.
+    func selectRememberedDisplay() async {
+        guard settings.rememberedDisplayUUID != nil,
+              ContentSelectionMode.current == .pickContent,
+              permissionService.screenRecordingState == .granted,
+              let displays = try? await SCShareableContent.current.displays else { return }
+
+        let displayID = RememberedDisplay.displayID(
+            rememberedUUID: settings.rememberedDisplayUUID,
+            among: displays.map { .init(id: $0.displayID, uuid: RememberedDisplay.uuid(of: $0.displayID)) }
+        )
+
+        // Something may have been picked in the meantime
+        guard !hasContentSelected, let display = displays.first(where: { $0.displayID == displayID }) else { return }
+
+        let filter = SCContentFilter(display: display, excludingWindows: [])
+        selectedContentFilter = filter
+        await previewService.setContentFilter(filter, capturesThumbnail: false)
+        logger.info("Selected the remembered display \(display.displayID)")
+    }
+
+    /// Remembers a picked display. Windows and apps may be gone after a restart, so they aren't.
+    private func rememberDisplay(of filter: SCContentFilter) {
+        guard CaptureFilterStyle(filter) == .display,
+              let displayID = filter.includedDisplays.first?.displayID,
+              let uuid = RememberedDisplay.uuid(of: displayID) else { return }
+
+        settings.rememberedDisplayUUID = uuid
     }
 }
 

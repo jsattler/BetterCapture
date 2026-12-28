@@ -31,12 +31,13 @@ This document outlines the manual testing matrix for BetterCapture. These tests 
 | 23  | Window capture hears other apps     | Single window (app A)                 | H.264       | System audio only  | SDR           | App B's audio is in the recording                   | Play audio in app B throughout     |
 | 24  | Application capture hears other apps | Application group (app A)            | H.264       | System audio only  | SDR           | App B's audio is in the recording                   | Play audio in app B throughout     |
 | 25  | Window shadow toggle                | Single window (floating on desktop)   | H.264       | No audio           | SDR           | Drop shadow absent when the toggle is off, present when on | Test `showWindowShadows`     |
+| 26  | Remembered display                  | Full display (external)               | HEVC        | System audio only  | SDR           | Display is selected after a restart, no indicator or camera overlay before the recording starts | Also with the display unplugged, and after Reset Selection |
 
 ## Test Coverage Summary
 
 ### Content Sources (3 types)
 
-- **Full Display**: Tests 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 20, 21
+- **Full Display**: Tests 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 20, 21, 26
 - **Single Window**: Tests 2, 14, 23, 25
 - **Application Group**: Tests 3, 22, 24
 - **Custom Area**: Tests 7, 19
@@ -44,13 +45,13 @@ This document outlines the manual testing matrix for BetterCapture. These tests 
 ### Video Codecs (4 types)
 
 - **H.264**: Tests 1, 6, 8, 9, 10, 11, 13, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
-- **HEVC (H.265)**: Tests 2, 7, 12, 14, 15
+- **HEVC (H.265)**: Tests 2, 7, 12, 14, 15, 26
 - **ProRes 422**: Tests 3, 5
 - **ProRes 4444**: Test 4
 
 ### Audio Configurations (4 types)
 
-- **System Audio Only**: Tests 1, 6, 7, 10, 11, 12, 17, 20, 21, 23, 24
+- **System Audio Only**: Tests 1, 6, 7, 10, 11, 12, 17, 20, 21, 23, 24, 26
 - **Microphone Only**: Test 8
 - **System + Microphone Mix**: Tests 3, 13, 18
 - **No Audio**: Tests 2, 4, 5, 9, 14, 15, 16, 19, 22, 25
@@ -69,7 +70,7 @@ This document outlines the manual testing matrix for BetterCapture. These tests 
 ### Edge Cases
 
 - **Long Duration**: Test 9
-- **Display Disconnect**: Tests 10, 21
+- **Display Disconnect**: Tests 10, 21, 26
 - **System Sleep**: Test 11
 - **Live Content Change**: Test 12
 - **Permission Flow**: Test 18

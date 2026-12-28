@@ -39,6 +39,22 @@ struct RecorderViewModelTests {
         #expect(viewModel.hasContentSelected == false)
     }
 
+    @Test func resettingTheSelectionForgetsTheDisplay() async {
+        let viewModel = RecorderViewModel()
+        viewModel.settings.rememberedDisplayUUID = "display"
+
+        await viewModel.resetSelection()
+        #expect(viewModel.settings.rememberedDisplayUUID == nil)
+    }
+
+    @Test func selectsNothingAtLaunchWithoutARememberedDisplay() async {
+        let viewModel = RecorderViewModel()
+        viewModel.settings.rememberedDisplayUUID = nil
+
+        await viewModel.selectRememberedDisplay()
+        #expect(viewModel.hasContentSelected == false)
+    }
+
     @Test func isNotAreaSelectionByDefault() {
         let viewModel = RecorderViewModel()
         #expect(viewModel.isAreaSelection == false)

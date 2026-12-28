@@ -43,13 +43,16 @@ final class PreviewService: NSObject {
 
     // MARK: - Public Methods
 
-    /// Updates the content filter and captures a static thumbnail
+    /// Updates the content filter and usually captures a static thumbnail
     /// - Parameters:
     ///   - filter: The content filter to use
     ///   - sourceRect: Optional rectangle for area selection (display points, top-left origin)
-    func setContentFilter(_ filter: SCContentFilter, sourceRect: CGRect? = nil) async {
+    ///   - capturesThumbnail: Whether to capture the thumbnail, which briefly turns on the
+    ///     system's screen recording indicator
+    func setContentFilter(_ filter: SCContentFilter, sourceRect: CGRect? = nil, capturesThumbnail: Bool = true) async {
         currentFilter = filter
         currentSourceRect = sourceRect
+        guard capturesThumbnail else { return }
         await captureStaticThumbnail(for: filter, sourceRect: sourceRect)
     }
 

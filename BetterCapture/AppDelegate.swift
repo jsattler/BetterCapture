@@ -38,6 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startControlServer()
 
         CommandLineToolInstaller.installLink()
+
+        Task {
+            await viewModel.selectRememberedDisplay()
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
