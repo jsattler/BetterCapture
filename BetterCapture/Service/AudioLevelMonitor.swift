@@ -38,8 +38,11 @@ final class AudioLevelMonitor {
     /// What the idle sources are currently set up for, to restart them only on a change
     @ObservationIgnored private var runningSources = IdleSources.none
 
-    /// How often the indicators are updated
-    private static let sampleInterval = Duration.milliseconds(30)
+    /// How often the indicators are updated. Views that only show recordings can stay open all
+    /// day, so they get by with fewer updates.
+    private var sampleInterval: Duration {
+        .milliseconds(viewerCount > 0 ? 30 : 60)
+    }
 
     /// How much of the spectrum is kept per update while a source sends no audio
     private static let idleDecay: Float = 0.85
@@ -121,7 +124,8 @@ final class AudioLevelMonitor {
     private func startSampling() {
         sampleTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: Self.sampleInterval)
+                guard let interval = self?.sampleInterval else { return }
+                try? await Task.sleep(for: interval)
                 self?.sample()
             }
         }
