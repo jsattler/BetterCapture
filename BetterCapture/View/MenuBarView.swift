@@ -60,8 +60,9 @@ struct MenuBarView: View {
                 .padding(.top, 8)
             }
 
-            // Stays enabled while recording, unlike the mode in the settings below
-            if viewModel.canToggleCameraOverlay {
+            // Stays enabled while recording, unlike the mode in the settings below. That mode asks for
+            // camera access, so without it the overlay has never been used and the button is left out.
+            if viewModel.canToggleCameraOverlay && viewModel.permissionService.cameraState == .granted {
                 CameraOverlayButton(viewModel: viewModel)
             }
 
