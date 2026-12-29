@@ -214,11 +214,9 @@ struct MenuBarActionButton: View {
 struct CameraOverlayButton: View {
     let viewModel: RecorderViewModel
 
-    private var isOn: Bool {
-        viewModel.settings.presenterOverlayMode == .app
-    }
-
     var body: some View {
+        let isOn = viewModel.isCameraOverlayShown
+
         MenuBarActionButton(
             title: isOn ? "Turn Off Camera Overlay" : "Turn On Camera Overlay",
             systemImage: isOn ? "video.slash" : "video"

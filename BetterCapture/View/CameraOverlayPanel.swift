@@ -41,6 +41,7 @@ private final class CameraOverlayNSPanel: NSPanel {
 ///
 /// The camera panel is a child of the controls panel, so dragging moves both.
 @MainActor
+@Observable
 final class CameraOverlayCoordinator: NSObject, NSWindowDelegate {
 
     /// The `UserDefaults` key for the overlay's last frame
@@ -48,16 +49,16 @@ final class CameraOverlayCoordinator: NSObject, NSWindowDelegate {
 
     private let cameraSession: CameraSession
     private let defaults: UserDefaults
-    private var controlsPanel: CameraOverlayNSPanel?
-    private var cameraPanel: CameraOverlayNSPanel?
+    @ObservationIgnored private var controlsPanel: CameraOverlayNSPanel?
+    @ObservationIgnored private var cameraPanel: CameraOverlayNSPanel?
     /// Whether the overlay is shown or about to be, while the camera starts
-    private var isActive = false
+    private(set) var isActive = false
     /// The frame and mouse location when a resize started
-    private var resizeStart: (frame: CGRect, mouseLocation: CGPoint)?
+    @ObservationIgnored private var resizeStart: (frame: CGRect, mouseLocation: CGPoint)?
     /// The captured area the overlay was last shown in
-    private var area: CGRect?
+    @ObservationIgnored private var area: CGRect?
     /// Where the overlay was when it was turned off, and in which area
-    private var frameWhenTurnedOff: (frame: CGRect, area: CGRect)?
+    @ObservationIgnored private var frameWhenTurnedOff: (frame: CGRect, area: CGRect)?
 
     init(cameraSession: CameraSession? = nil, defaults: UserDefaults = .standard) {
         self.cameraSession = cameraSession ?? CameraSession()

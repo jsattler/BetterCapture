@@ -48,6 +48,25 @@ struct CameraOverlayCoordinatorTests {
         #expect(!camera.isRunning)
     }
 
+    /// The button follows this, so it must match what's on screen
+    @Test func isActiveWhileOverlayIsShown() async {
+        #expect(!coordinator.isActive)
+
+        await coordinator.show(viewModel: viewModel, in: display)
+        #expect(coordinator.isActive)
+
+        // Like at the end of a recording, which leaves the mode as it is
+        coordinator.dismiss()
+        #expect(!coordinator.isActive)
+    }
+
+    @Test func isNotActiveWhenNoCameraStarts() async {
+        camera.hasDevice = false
+        await coordinator.show(viewModel: viewModel, in: display)
+        #expect(!coordinator.isActive)
+        #expect(cameraWindows.isEmpty)
+    }
+
     @Test func comesBackAtSamePlaceEvenPartlyOutsideArea() async throws {
         await coordinator.show(viewModel: viewModel, in: display)
         try drag(by: CGVector(dx: 100, dy: 300))
@@ -93,7 +112,9 @@ struct CameraOverlayCoordinatorTests {
         camera.startsSlowly = true
         let show = Task { await coordinator.show(viewModel: viewModel, in: display) }
         await camera.waitForStart(number: 1)
+        #expect(coordinator.isActive)
         coordinator.turnOff()
+        #expect(!coordinator.isActive)
 
         camera.finishStarting()
         await show.value
@@ -107,6 +128,7 @@ private final class FakeCameraSession: CameraSession {
 
     /// Holds back `start` until ``finishStarting()``, like a real camera
     var startsSlowly = false
+    var hasDevice = true
     var isRunning: Bool { fakeSession != nil }
 
     private var fakeSession: AVCaptureSession?
@@ -116,7 +138,7 @@ private final class FakeCameraSession: CameraSession {
     override var captureSession: AVCaptureSession? { fakeSession }
 
     override func start(deviceID: String? = nil) async {
-        guard fakeSession == nil else { return }
+        guard hasDevice, fakeSession == nil else { return }
         fakeSession = AVCaptureSession()
         startCount += 1
 

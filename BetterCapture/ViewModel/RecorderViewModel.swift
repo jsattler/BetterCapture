@@ -514,13 +514,21 @@ extension RecorderViewModel {
         settings.presenterOverlayMode != .system && cameraOverlayArea() != nil
     }
 
+    /// Whether BetterCapture's camera overlay is on screen, or about to be while the camera starts.
+    ///
+    /// The mode can't tell: the overlay is removed when a recording ends, and comes back with the
+    /// next selection or recording.
+    var isCameraOverlayShown: Bool {
+        cameraOverlay.isActive
+    }
+
     /// Turns BetterCapture's camera overlay on or off, also during a recording.
     ///
     /// The overlay is a window inside the captured area, so the recording itself isn't touched.
     func toggleCameraOverlay() async {
         guard canToggleCameraOverlay else { return }
 
-        if settings.presenterOverlayMode == .app {
+        if isCameraOverlayShown {
             settings.presenterOverlayMode = .off
             cameraOverlay.turnOff()
             return
