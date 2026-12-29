@@ -31,7 +31,7 @@ This document outlines the manual testing matrix for BetterCapture. These tests 
 | 23  | Window capture hears other apps     | Single window (app A)                 | H.264       | System audio only  | SDR           | App B's audio is in the recording                   | Play audio in app B throughout     |
 | 24  | Application capture hears other apps | Application group (app A)            | H.264       | System audio only  | SDR           | App B's audio is in the recording                   | Play audio in app B throughout     |
 | 25  | Window shadow toggle                | Single window (floating on desktop)   | H.264       | No audio           | SDR           | Drop shadow absent when the toggle is off, present when on | Test `showWindowShadows`     |
-| 26  | Remembered display                  | Full display (external)               | HEVC        | System audio only  | SDR           | Display is selected after a restart, no indicator or camera overlay before the recording starts | Also with the display unplugged, and after Reset Selection |
+| 26  | Remembered display                  | Full display (external)               | HEVC        | System audio only  | SDR           | Display is selected after a restart, no indicator or camera overlay before the recording starts | Also with the display unplugged. Nothing is selected after Reset Selection, or after picking a window or an app |
 
 ## Test Coverage Summary
 

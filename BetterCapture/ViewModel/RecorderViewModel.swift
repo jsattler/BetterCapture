@@ -114,8 +114,9 @@ final class RecorderViewModel {
 
     // MARK: - Initialization
 
-    init() {
-        self.settings = SettingsStore()
+    init(settings: SettingsStore? = nil) {
+        let settings = settings ?? SettingsStore()
+        self.settings = settings
         self.audioDeviceService = AudioDeviceService()
         self.cameraDeviceService = CameraDeviceService()
         self.previewService = PreviewService()
@@ -522,13 +523,11 @@ extension RecorderViewModel {
         logger.info("Selected the remembered display \(display.displayID)")
     }
 
-    /// Remembers a picked display. Windows and apps may be gone after a restart, so they aren't.
+    /// Remembers a picked display. Windows and apps may be gone after a restart, so picking one
+    /// only forgets the display.
     private func rememberDisplay(of filter: SCContentFilter) {
-        guard CaptureFilterStyle(filter) == .display,
-              let displayID = filter.includedDisplays.first?.displayID,
-              let uuid = RememberedDisplay.uuid(of: displayID) else { return }
-
-        settings.rememberedDisplayUUID = uuid
+        settings.rememberedDisplayUUID = RememberedDisplay.uuid(
+            forPicked: CaptureFilterStyle(filter), displayID: filter.includedDisplays.first?.displayID)
     }
 }
 

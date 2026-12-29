@@ -14,6 +14,17 @@ struct RememberedDisplayTests {
     private let external = RememberedDisplay.Candidate(id: 2, uuid: "external")
     private let projector = RememberedDisplay.Candidate(id: 3, uuid: "projector")
 
+    @Test func remembersAPickedDisplay() {
+        let displayID = CGMainDisplayID()
+        #expect(RememberedDisplay.uuid(forPicked: .display, displayID: displayID) == RememberedDisplay.uuid(of: displayID))
+    }
+
+    /// An app is captured on a display, which must not be remembered instead of it
+    @Test(arguments: [CaptureFilterStyle.window, .application, .unknown])
+    func pickingAnythingElseForgetsTheDisplay(style: CaptureFilterStyle) {
+        #expect(RememberedDisplay.uuid(forPicked: style, displayID: CGMainDisplayID()) == nil)
+    }
+
     @Test func findsRememberedDisplayAmongSeveral() {
         let displayID = RememberedDisplay.displayID(rememberedUUID: "external", among: [builtIn, external, projector])
         #expect(displayID == 2)
