@@ -59,7 +59,6 @@ final class RecordingSession {
     private let selectionBorderFrame = SelectionBorderFrame()
     private var clock = RecordingClock()
     private var durationTask: Task<Void, Never>?
-    private var silenceTask: Task<Void, Never>?
 
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "BetterCapture", category: "RecordingSession")
 
@@ -163,8 +162,6 @@ final class RecordingSession {
         endedAt = .now
         durationTask?.cancel()
         durationTask = nil
-        silenceTask?.cancel()
-        silenceTask = nil
         selectionBorderFrame.dismiss()
 
         defer { settings.stopAccessingOutputDirectory() }
@@ -225,21 +222,6 @@ final class RecordingSession {
         guard isActive, recordsMicrophone, isMuted != isMicrophoneMuted else { return }
         isMicrophoneMuted = isMuted
         captureEngine.setMicrophoneMuted(isMuted)
-        silenceTask?.cancel()
-        silenceTask = nil
-
-        guard isMuted else {
-            assetWriter.unmuteMicrophone()
-            return
-        }
-
-        assetWriter.muteMicrophone()
-        silenceTask = Task { [assetWriter] in
-            while !Task.isCancelled {
-                assetWriter.fillMutedMicrophone()
-                try? await Task.sleep(for: .seconds(1))
-            }
-        }
     }
 
     /// Returns once the recording has ended, however it ends

@@ -41,7 +41,8 @@ final class CaptureEngine: NSObject {
     /// Like the sample buffer delegate, it must be set before starting capture
     nonisolated(unsafe) var audioLevelMeter: AudioLevelMeter?
 
-    nonisolated private let isMicrophoneMuted = Mutex(false)
+    /// The capture time from which on the microphone is passed on, `nil` while it's muted
+    nonisolated private let microphoneAudibleFrom = Mutex<CMTime?>(.negativeInfinity)
 
     private(set) var contentFilter: SCContentFilter?
     private(set) var isCapturing = false
@@ -191,12 +192,12 @@ final class CaptureEngine: NSObject {
         logger.info("Capture stopped successfully")
     }
 
-    /// Keeps the microphone out of the sound indicators while it's muted.
+    /// Mutes or unmutes the microphone from the given capture time on.
     ///
     /// The microphone itself stays open: a running stream ignores `captureMicrophone = false` and
-    /// keeps delivering its samples, which ``AssetWriter`` drops.
-    func setMicrophoneMuted(_ isMuted: Bool) {
-        isMicrophoneMuted.withLock { $0 = isMuted }
+    /// keeps delivering its samples, which are replaced with silence.
+    func setMicrophoneMuted(_ isMuted: Bool, at time: CMTime = CMClockGetTime(CMClockGetHostTimeClock())) {
+        microphoneAudibleFrom.withLock { $0 = isMuted ? nil : time }
         logger.info("Microphone \(isMuted ? "muted" : "unmuted")")
     }
 
@@ -367,13 +368,23 @@ extension CaptureEngine: SCStreamOutput {
             sampleBufferDelegate?.captureEngine(self, didOutputAudioSampleBuffer: sampleBuffer)
             audioLevelMeter?.ingest(sampleBuffer, from: .systemAudio)
         case .microphone:
-            sampleBufferDelegate?.captureEngine(self, didOutputMicrophoneSampleBuffer: sampleBuffer)
-            if !isMicrophoneMuted.withLock({ $0 }) {
-                audioLevelMeter?.ingest(sampleBuffer, from: .microphone)
-            }
+            receiveMicrophoneSample(sampleBuffer)
         @unknown default:
             break
         }
+    }
+
+    /// Passes a microphone buffer on, or silence in its place while the microphone is muted.
+    ///
+    /// A buffer captured before unmuting can still arrive afterwards, so its timestamp decides.
+    /// One that can't be silenced is dropped, and ``AssetWriter`` fills the gap.
+    nonisolated func receiveMicrophoneSample(_ sampleBuffer: CMSampleBuffer) {
+        let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        let isAudible = microphoneAudibleFrom.withLock { start in start.map { time >= $0 } ?? false }
+
+        guard let output = isAudible ? sampleBuffer : SilentAudioBuffer.make(replacing: sampleBuffer) else { return }
+        sampleBufferDelegate?.captureEngine(self, didOutputMicrophoneSampleBuffer: output)
+        audioLevelMeter?.ingest(output, from: .microphone)
     }
 }
 

@@ -36,7 +36,7 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
         subsystem: Bundle.main.bundleIdentifier ?? "BetterCapture", category: "AssetWriter")
 
     // Track if we've received the first sample
-    private(set) var hasStartedSession = false
+    private var hasStartedSession = false
 
     /// Presentation timestamp of the first sample received on any track.
     ///
@@ -85,7 +85,7 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
 
     /// Whether the head of each audio track has already been padded with silence.
     private var hasPaddedAudio = false
-    var hasPaddedMicrophone = false
+    private var hasPaddedMicrophone = false
 
     private var pauseStartedAt: CMTime?
     private var resumedAt: CMTime = .invalid
@@ -101,11 +101,6 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
     /// since the writer reads the whole track at the first sample's rate.
     var audioTrackFormats: [ObjectIdentifier: CMFormatDescription] = [:]
     var audioConverters: [ObjectIdentifier: AudioBufferConverter] = [:]
-
-    /// While the microphone is muted, its samples are dropped and its track is written as silence
-    var isMicrophoneMuted = false
-    /// When the microphone was last unmuted. Samples captured before that are still dropped.
-    var microphoneUnmutedAt: CMTime = .invalid
 
     /// Upper bound on how many frames a single gap may be filled with, as a
     /// multiple of `gridFrameRate`. A capture that stalls for longer than this is
@@ -456,9 +451,8 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
                 return
             }
 
-            guard isMicrophoneAudible(at: CMSampleBufferGetPresentationTimeStamp(sampleBuffer)),
-                let presentationTime = adjustedPresentationTime(
-                    CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+            guard let presentationTime = adjustedPresentationTime(
+                CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
             else { return }
 
             startSessionIfNeeded(at: presentationTime)
@@ -508,7 +502,7 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
     }
 
     /// Drops samples captured during a pause and shifts later timestamps back over it.
-    func adjustedPresentationTime(_ presentationTime: CMTime) -> CMTime? {
+    private func adjustedPresentationTime(_ presentationTime: CMTime) -> CMTime? {
         guard !isPaused, presentationTime.isNumeric else { return nil }
         if resumedAt.isNumeric, CMTimeCompare(presentationTime, resumedAt) < 0 {
             return nil
@@ -573,8 +567,6 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
         tracksAwaitingResume = []
         audioTrackFormats = [:]
         audioConverters = [:]
-        isMicrophoneMuted = false
-        microphoneUnmutedAt = .invalid
     }
 
     // MARK: - Finalization

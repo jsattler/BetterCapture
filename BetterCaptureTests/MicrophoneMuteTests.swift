@@ -1,5 +1,5 @@
 //
-//  AssetWriterMicrophoneMuteTests.swift
+//  MicrophoneMuteTests.swift
 //  BetterCaptureTests
 //
 
@@ -7,16 +7,17 @@ import AVFoundation
 import Testing
 @testable import BetterCapture
 
-/// Records a tone with the microphone and checks which parts of it end up in the file, and where
+/// Records a tone with the microphone, passed on by the capture engine like in a real recording,
+/// and checks which parts of it end up in the file, and where
 extension AssetWriterTests {
 
-    /// Whether the microphone keeps delivering samples while muted, or was disconnected
-    @Test(arguments: [true, false])
-    func mutedMicrophoneIsSilentAndStaysInSync(deliversWhileMuted: Bool) async throws {
-        let url = try await recordMicrophoneTone(seconds: 4, deliversWhileMuted: deliversWhileMuted) { writer in
+    /// The microphone keeps delivering samples while muted, or is disconnected for that time
+    @Test(arguments: [nil, 1..<3] as [Range<Double>?])
+    func mutedMicrophoneIsSilentAndStaysInSync(disconnected: Range<Double>?) async throws {
+        let url = try await recordMicrophoneTone(seconds: 4, disconnected: disconnected) { engine, _ in
             [
-                (1, { writer.muteMicrophone() }),
-                (3, { writer.unmuteMicrophone(at: Self.time(3)) })
+                (1, { engine.setMicrophoneMuted(true) }),
+                (3, { engine.setMicrophoneMuted(false, at: Self.time(3)) })
             ]
         }
         defer { try? FileManager.default.removeItem(at: url) }
@@ -29,12 +30,12 @@ extension AssetWriterTests {
     }
 
     @Test func mutedMicrophoneStaysInSyncAcrossAPause() async throws {
-        let url = try await recordMicrophoneTone(seconds: 6) { writer in
+        let url = try await recordMicrophoneTone(seconds: 6) { engine, writer in
             [
-                (1, { writer.muteMicrophone() }),
+                (1, { engine.setMicrophoneMuted(true) }),
                 (2, { writer.pause(at: Self.time(2)) }),
                 (4, { writer.resume(at: Self.time(4)) }),
-                (5, { writer.unmuteMicrophone(at: Self.time(5)) })
+                (5, { engine.setMicrophoneMuted(false, at: Self.time(5)) })
             ]
         }
         defer { try? FileManager.default.removeItem(at: url) }
@@ -48,11 +49,11 @@ extension AssetWriterTests {
     }
 
     @Test func microphoneCanBeUnmutedWhilePaused() async throws {
-        let url = try await recordMicrophoneTone(seconds: 6) { writer in
+        let url = try await recordMicrophoneTone(seconds: 6) { engine, writer in
             [
-                (1, { writer.muteMicrophone() }),
+                (1, { engine.setMicrophoneMuted(true) }),
                 (2, { writer.pause(at: Self.time(2)) }),
-                (3, { writer.unmuteMicrophone(at: Self.time(3)) }),
+                (3, { engine.setMicrophoneMuted(false, at: Self.time(3)) }),
                 (4, { writer.resume(at: Self.time(4)) })
             ]
         }
@@ -65,11 +66,11 @@ extension AssetWriterTests {
     }
 
     /// Samples captured while muted can still be on their way when the microphone is unmuted
-    @Test func soundFromBeforeUnmutingIsDropped() async throws {
-        let url = try await recordMicrophoneTone(seconds: 3) { writer in
+    @Test func soundFromBeforeUnmutingStaysSilent() async throws {
+        let url = try await recordMicrophoneTone(seconds: 3) { engine, _ in
             [
-                (1, { writer.muteMicrophone() }),
-                (2, { writer.unmuteMicrophone(at: Self.time(2.2)) })
+                (1, { engine.setMicrophoneMuted(true) }),
+                (2, { engine.setMicrophoneMuted(false, at: Self.time(2.2)) })
             ]
         }
         defer { try? FileManager.default.removeItem(at: url) }
@@ -77,17 +78,32 @@ extension AssetWriterTests {
         let samples = try await microphoneSamples(of: url)
         #expect(Self.isSilent(samples, from: 1.03, to: 2.2))
         #expect(Self.isTone(samples, from: 2.23, to: 2.9))
+        try await expectEqualTrackLengths(of: url)
     }
 
     @Test func microphoneMutedFromTheStartStillHasATrack() async throws {
-        let url = try await recordMicrophoneTone(seconds: 2) { writer in
-            [(0, { writer.muteMicrophone() })]
+        let url = try await recordMicrophoneTone(seconds: 2) { engine, _ in
+            [(0, { engine.setMicrophoneMuted(true) })]
         }
         defer { try? FileManager.default.removeItem(at: url) }
 
         let samples = try await microphoneSamples(of: url)
         #expect(Self.isSilent(samples, from: 0, to: 1.9))
         try await expectEqualTrackLengths(of: url)
+    }
+
+    @Test func microphoneSampleThatCannotBeSilencedIsDropped() throws {
+        let counter = MicrophoneSampleCounter()
+        let engine = CaptureEngine()
+        engine.sampleBufferDelegate = counter
+        let compressed = try makeCompressedAudioSampleBuffer()
+
+        engine.receiveMicrophoneSample(compressed)
+        #expect(counter.count == 1)
+
+        engine.setMicrophoneMuted(true)
+        engine.receiveMicrophoneSample(compressed)
+        #expect(counter.count == 1)
     }
 
     // MARK: - Recording
@@ -99,11 +115,13 @@ extension AssetWriterTests {
     }
 
     /// Records picture, system audio and a microphone tone in capture order
-    /// - Parameter actions: What to do to the writer, and when
+    /// - Parameters:
+    ///   - disconnected: When the microphone delivers no samples
+    ///   - actions: What to do to the engine and the writer, and when
     private func recordMicrophoneTone(
         seconds: Double,
-        deliversWhileMuted: Bool = true,
-        actions: (AssetWriter) -> [TimedAction]
+        disconnected: Range<Double>? = nil,
+        actions: (CaptureEngine, AssetWriter) -> [TimedAction]
     ) async throws -> URL {
         let settings = makeStore()
         settings.captureSystemAudio = true
@@ -115,7 +133,10 @@ extension AssetWriterTests {
         try writer.setup(url: makeOutputURL(), settings: settings, videoSize: videoSize)
         try writer.startWriting()
 
-        var pendingActions = actions(writer)
+        let engine = CaptureEngine()
+        engine.sampleBufferDelegate = writer
+
+        var pendingActions = actions(engine, writer)
         var frame = 0
 
         for tone in try SampleBufferFixtures.audioBuffers(duration: seconds) {
@@ -130,16 +151,34 @@ extension AssetWriterTests {
                 pendingActions.removeFirst()
             }
 
-            writer.fillMutedMicrophone(upTo: time)
             await waitUntilReady(writer.audioInput)
             writer.appendAudioSample(tone)
-            if deliversWhileMuted || !writer.isMicrophoneMuted {
+            if disconnected?.contains(time.seconds) != true {
                 await waitUntilReady(writer.microphoneInput)
-                writer.appendMicrophoneSample(tone)
+                engine.receiveMicrophoneSample(tone)
             }
         }
 
         return try await writer.finishWriting().url
+    }
+
+    /// An AAC packet, which can't be replaced with silence
+    private func makeCompressedAudioSampleBuffer() throws -> CMSampleBuffer {
+        let format = try CMFormatDescription(audioStreamBasicDescription: AudioStreamBasicDescription(
+            mSampleRate: 48000,
+            mFormatID: kAudioFormatMPEG4AAC,
+            mFormatFlags: 0,
+            mBytesPerPacket: 0,
+            mFramesPerPacket: 1024,
+            mBytesPerFrame: 0,
+            mChannelsPerFrame: 2,
+            mBitsPerChannel: 0,
+            mReserved: 0
+        ))
+        let timing = CMSampleTimingInfo(
+            duration: CMTime(value: 1024, timescale: 48000), presentationTimeStamp: .zero, decodeTimeStamp: .invalid)
+        return try CMSampleBuffer(
+            dataBuffer: nil, formatDescription: format, numSamples: 1, sampleTimings: [timing], sampleSizes: [])
     }
 
     /// The fixtures arrive faster than real time, so the writer can need a moment
@@ -203,5 +242,16 @@ extension AssetWriterTests {
         return range.allSatisfy { index in
             abs(samples[index] - 0.5 * sin(phaseIncrement * Float(index + Int(offset * 48000)))) < 0.01
         }
+    }
+}
+
+/// Counts the microphone samples the capture engine passes on
+private final class MicrophoneSampleCounter: CaptureEngineSampleBufferDelegate, @unchecked Sendable {
+    private(set) var count = 0
+
+    func captureEngine(_ engine: CaptureEngine, didOutputVideoSampleBuffer sampleBuffer: CMSampleBuffer) {}
+    func captureEngine(_ engine: CaptureEngine, didOutputAudioSampleBuffer sampleBuffer: CMSampleBuffer) {}
+    func captureEngine(_ engine: CaptureEngine, didOutputMicrophoneSampleBuffer sampleBuffer: CMSampleBuffer) {
+        count += 1
     }
 }
