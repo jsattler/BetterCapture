@@ -35,10 +35,15 @@ struct CameraOverlayControlsView: View {
             CameraOverlayResizeRing(shape: shape, onResize: onResize, onResizeEnd: onResizeEnd)
 
             if isHovered && viewModel.isRecording {
-                CameraOverlayRecordingControls(viewModel: viewModel)
-                    .padding(.bottom, 8)
-                    .padding(CameraOverlayGeometry.resizeHandleInset)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
+                GeometryReader { proxy in
+                    CameraOverlayRecordingControls(viewModel: viewModel)
+                        .padding(.bottom, CameraOverlayGeometry.controlsBottomInset(
+                            size: proxy.size.height,
+                            shape: viewModel.settings.presenterOverlayShape
+                        ))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                }
+                .padding(CameraOverlayGeometry.resizeHandleInset)
             }
         }
         .allowsWindowActivationEvents(true)
@@ -86,7 +91,10 @@ private struct CameraOverlayRecordingControls: View {
             .help(viewModel.microphoneMuteTitle)
         }
         .buttonStyle(CompactBadgeButtonStyle())
-        .padding(4)
+        .frame(
+            width: CameraOverlayGeometry.controlsSize.width,
+            height: CameraOverlayGeometry.controlsSize.height
+        )
         .modifier(CompactBadgeBackground())
     }
 }
@@ -107,7 +115,7 @@ private struct CameraOverlayTile: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
-        .frame(width: 50, height: 38)
+        .frame(width: 44, height: 38)
     }
 }
 
