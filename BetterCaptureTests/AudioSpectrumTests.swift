@@ -70,7 +70,10 @@ struct AudioSpectrumTests {
 
     @Test func voiceLevelFollowsTheLoudestLevel() {
         #expect(AudioSpectrum(levels: [0.2, 1, 0.6]).voiceLevel == 1)
-        #expect(AudioSpectrum(levels: [0.2, 0.75, 0.6]).voiceLevel == 0.5)
+        #expect(AudioSpectrum(levels: [0.2, AudioSpectrum.fullVoiceLevel]).voiceLevel == 1)
+
+        let halfway = (AudioSpectrum.noiseLevel + AudioSpectrum.fullVoiceLevel) / 2
+        #expect(abs(AudioSpectrum(levels: [0.2, halfway, 0.6]).voiceLevel - 0.5) < 0.001)
     }
 
     @Test func backgroundNoiseHasNoVoiceLevel() {

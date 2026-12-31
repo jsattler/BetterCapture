@@ -113,16 +113,18 @@ private struct CameraOverlayVoiceBorder: View {
 
     var body: some View {
         shape
-            .stroke(.green, lineWidth: 3)
+            .stroke(.green, lineWidth: 8)
             .shadow(color: .green, radius: 3)
+            // Only the half inside the outline, so nothing sticks out of the overlay
+            .clipShape(shape)
             .opacity(opacity)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 
-    /// In steps, so it isn't redrawn for changes nobody can see
+    /// Clearly visible for the quietest voice already
     private var opacity: Double {
-        (Double(monitor.microphone.voiceLevel) * 16).rounded() / 16 * 0.8
+        monitor.voiceLevel > 0 ? 0.4 + 0.6 * Double(monitor.voiceLevel) : 0
     }
 }
 

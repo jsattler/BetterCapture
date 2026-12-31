@@ -22,6 +22,10 @@ final class AudioLevelMonitor {
     private(set) var systemAudio = AudioSpectrum.none
     private(set) var microphone = AudioSpectrum.none
 
+    /// How strongly the microphone picks up a voice, in `0...1`. Rises at once and falls within
+    /// a second, so it doesn't flicker between words.
+    private(set) var voiceLevel: Float = 0
+
     /// Receives the sample buffers of recordings and of the idle sources
     let meter = AudioLevelMeter()
 
@@ -46,6 +50,9 @@ final class AudioLevelMonitor {
 
     /// How much of the spectrum is kept per update while a source sends no audio
     private static let idleDecay: Float = 0.85
+
+    /// How much ``voiceLevel`` falls per second
+    private static let voiceDecay = 1.0
 
     // MARK: - Initialization
 
@@ -137,6 +144,7 @@ final class AudioLevelMonitor {
         _ = meter.drain()
         systemAudio = .none
         microphone = .none
+        voiceLevel = 0
     }
 
     /// Shows the latest spectra, fading a source out once its audio stops arriving
@@ -144,6 +152,12 @@ final class AudioLevelMonitor {
         let latest = meter.drain()
         systemAudio = latest.systemAudio ?? systemAudio.decayed(by: Self.idleDecay)
         microphone = latest.microphone ?? microphone.decayed(by: Self.idleDecay)
+
+        let decay = Float(Self.voiceDecay * (sampleInterval / .seconds(1)))
+        let newVoiceLevel = max(microphone.voiceLevel, voiceLevel - decay)
+        if newVoiceLevel != voiceLevel {
+            voiceLevel = newVoiceLevel
+        }
     }
 
     // MARK: - Idle Sources

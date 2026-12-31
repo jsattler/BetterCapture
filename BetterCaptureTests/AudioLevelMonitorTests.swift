@@ -74,5 +74,31 @@ struct AudioLevelMonitorTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(monitor.microphone.voiceLevel > 0)
+        #expect(monitor.voiceLevel > 0)
+    }
+
+    @Test func voiceLevelFallsSlowlyToZero() async throws {
+        let monitor = try makeMonitor()
+        monitor.beginMonitoringRecordings()
+        await monitor.recordingWillStart()
+
+        for buffer in try SampleBufferFixtures.audioBuffers(duration: 1) {
+            monitor.meter.ingest(buffer, from: .microphone)
+        }
+        for _ in 0..<100 where monitor.voiceLevel == 0 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(monitor.voiceLevel == 1)
+
+        // Nothing comes in anymore: the spectrum counts as noise long before the level is down
+        for _ in 0..<500 where monitor.microphone.voiceLevel > 0 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(monitor.voiceLevel > 0)
+
+        for _ in 0..<500 where monitor.voiceLevel > 0 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(monitor.voiceLevel == 0)
     }
 }
