@@ -58,6 +58,14 @@ struct RecorderViewModelTests {
         #expect(viewModel.settings.presenterOverlayMode == mode)
     }
 
+    @Test func microphoneCannotBeMutedWithoutRecording() {
+        let viewModel = RecorderViewModel()
+        #expect(viewModel.canMuteMicrophone == false)
+
+        viewModel.toggleMicrophoneMute()
+        #expect(viewModel.isMicrophoneMuted == false)
+    }
+
     @Test func lastErrorIsNilByDefault() {
         let viewModel = RecorderViewModel()
         #expect(viewModel.lastError == nil)

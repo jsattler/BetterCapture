@@ -77,6 +77,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        KeyboardShortcuts.onKeyUp(for: .toggleMicrophoneMute) { [viewModel] in
+            Task { @MainActor in
+                viewModel.toggleMicrophoneMute()
+            }
+        }
+
         KeyboardShortcuts.onKeyUp(for: .selectContent) { [viewModel] in
             Task { @MainActor in
                 viewModel.presentPicker()

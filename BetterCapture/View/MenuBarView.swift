@@ -66,6 +66,10 @@ struct MenuBarView: View {
                 CameraOverlayButton(viewModel: viewModel)
             }
 
+            if isRecording {
+                MicrophoneMuteButton(viewModel: viewModel)
+            }
+
             MenuBarDivider()
 
             // Content Selection
@@ -225,6 +229,36 @@ struct CameraOverlayButton: View {
             Task {
                 await viewModel.toggleCameraOverlay()
             }
+        }
+    }
+}
+
+// MARK: - Microphone Mute Button
+
+/// How the buttons that mute the microphone describe themselves
+extension RecorderViewModel {
+    var microphoneMuteTitle: LocalizedStringKey {
+        guard canMuteMicrophone else { return "Microphone Not Recorded" }
+        return isMicrophoneMuted ? "Unmute Microphone" : "Mute Microphone"
+    }
+
+    var microphoneMuteSymbol: String {
+        canMuteMicrophone && !isMicrophoneMuted ? "mic" : "mic.slash.fill"
+    }
+}
+
+/// Mutes or unmutes the microphone while recording
+struct MicrophoneMuteButton: View {
+    let viewModel: RecorderViewModel
+
+    var body: some View {
+        MenuBarActionButton(
+            title: viewModel.microphoneMuteTitle,
+            systemImage: viewModel.microphoneMuteSymbol,
+            accentColor: viewModel.isMicrophoneMuted ? .red : .primary,
+            isDisabled: !viewModel.canMuteMicrophone
+        ) {
+            viewModel.toggleMicrophoneMute()
         }
     }
 }

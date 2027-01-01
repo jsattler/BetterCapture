@@ -6,7 +6,7 @@
 import AVFoundation
 import CoreMedia
 
-extension AVAudioPCMBuffer {
+nonisolated extension AVAudioPCMBuffer {
 
     /// Wraps the buffer's samples in a sample buffer starting at `presentationTime`.
     /// - Parameter formatDescription: The format description to attach. Must describe the
