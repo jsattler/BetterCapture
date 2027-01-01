@@ -9,12 +9,12 @@
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/node": "^11.2.1",
+    "@astrojs/node": "^11.2.2",
     "@astrojs/sitemap": "^3.7.8",
     "@astrojs/svelte": "^9.1.7",
     "@tailwindcss/vite": "^4.3.5",
     "airtable": "^0.12.2",
-    "astro": "^7.5.2",
+    "astro": "^7.5.3",
     "svelte": "^5.63.0",
     "typescript": "^7.1.2",
     "zod": "^4.6.7"
