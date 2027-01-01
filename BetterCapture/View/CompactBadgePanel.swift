@@ -141,6 +141,7 @@ final class CompactBadgeCoordinator: NSObject, NSWindowDelegate {
         let isRecording = viewModel.isRecording
         let formattedDuration = viewModel.formattedDuration
         let recordingDuration = viewModel.recordingDuration
+        let isMicrophoneMuted = viewModel.isMicrophoneMuted
 
         guard let button = statusItem?.button else { return }
 
@@ -149,7 +150,11 @@ final class CompactBadgeCoordinator: NSObject, NSWindowDelegate {
             button.image = NSImage(systemSymbolName: "pause.fill", accessibilityDescription: String(localized: "Paused"))?
                 .withSymbolConfiguration(configuration)
         } else if isRecording {
-            button.image = MenuBarTimerImage.make(text: formattedDuration, recordingDuration: recordingDuration)
+            button.image = MenuBarTimerImage.make(
+                text: formattedDuration,
+                recordingDuration: recordingDuration,
+                isMicrophoneMuted: isMicrophoneMuted
+            )
         } else {
             button.image = NSImage(systemSymbolName: "record.circle", accessibilityDescription: "BetterCapture")
         }

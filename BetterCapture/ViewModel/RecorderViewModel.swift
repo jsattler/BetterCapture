@@ -61,6 +61,15 @@ final class RecorderViewModel {
         state == .paused
     }
 
+    /// Whether the current recording has a microphone track that can be muted
+    var canMuteMicrophone: Bool {
+        isRecording && currentSession?.recordsMicrophone == true
+    }
+
+    var isMicrophoneMuted: Bool {
+        isRecording && currentSession?.isMicrophoneMuted == true
+    }
+
     var canStartRecording: Bool {
         selectedContentFilter != nil && state == .idle
     }
@@ -114,8 +123,9 @@ final class RecorderViewModel {
 
     // MARK: - Initialization
 
-    init() {
-        self.settings = SettingsStore()
+    init(settings: SettingsStore? = nil) {
+        let settings = settings ?? SettingsStore()
+        self.settings = settings
         self.audioDeviceService = AudioDeviceService()
         self.cameraDeviceService = CameraDeviceService()
         self.previewService = PreviewService()
@@ -183,6 +193,13 @@ final class RecorderViewModel {
     private func resumeRecording() {
         currentSession?.resume()
         updateRecordingDuration()
+    }
+
+    /// Mutes or unmutes the microphone in the active recording, without changing the setting
+    /// for the next one.
+    func toggleMicrophoneMute() {
+        guard canMuteMicrophone, let currentSession else { return }
+        currentSession.setMicrophoneMuted(!currentSession.isMicrophoneMuted)
     }
 
     /// Presents the system content sharing picker
@@ -343,7 +360,7 @@ final class RecorderViewModel {
         // The selection points at a display that is gone, so drop it. The next recording
         // attempt then opens the picker instead of failing the same way again.
         if error as? CaptureError == .selectedDisplayDisconnected {
-            await resetSelection()
+            await clearSelection()
         }
 
         logger.error("Failed to start recording: \(error.localizedDescription)")
@@ -376,8 +393,14 @@ final class RecorderViewModel {
         audioLevelMonitor.recordingDidStop()
     }
 
-    /// Resets the capture selection, removing the border frame and clearing state
+    /// Resets the capture selection, including the display remembered for the next launch
     func resetSelection() async {
+        settings.rememberedDisplayUUID = nil
+        await clearSelection()
+    }
+
+    /// Clears the capture selection, removing the border frame and clearing state
+    private func clearSelection() async {
         selectedSourceRect = nil
         selectedScreenRect = nil
         selectedScreen = nil
@@ -453,6 +476,7 @@ extension RecorderViewModel: ContentPickerDelegate {
         selectionBorderFrame.dismiss()
 
         selectedContentFilter = filter
+        rememberDisplay(of: filter)
         logger.info("Content filter updated")
 
         // Capture a static thumbnail for the preview
@@ -487,6 +511,42 @@ extension RecorderViewModel: ContentPickerDelegate {
     }
 }
 
+// MARK: - Remembered Display
+
+extension RecorderViewModel {
+
+    /// Selects the display that was picked last, so a recording can start right after launch.
+    ///
+    /// Unlike a pick, this shows no overlay and captures no thumbnail, so neither the camera nor
+    /// the screen recording indicator turns on before a recording starts.
+    func selectRememberedDisplay() async {
+        guard settings.rememberedDisplayUUID != nil,
+              ContentSelectionMode.current == .pickContent,
+              permissionService.screenRecordingState == .granted,
+              let displays = try? await SCShareableContent.current.displays else { return }
+
+        let displayID = RememberedDisplay.displayID(
+            rememberedUUID: settings.rememberedDisplayUUID,
+            among: displays.map { .init(id: $0.displayID, uuid: RememberedDisplay.uuid(of: $0.displayID)) }
+        )
+
+        // Something may have been picked in the meantime
+        guard !hasContentSelected, let display = displays.first(where: { $0.displayID == displayID }) else { return }
+
+        let filter = SCContentFilter(display: display, excludingWindows: [])
+        selectedContentFilter = filter
+        await previewService.setContentFilter(filter, capturesThumbnail: false)
+        logger.info("Selected the remembered display \(display.displayID)")
+    }
+
+    /// Remembers a picked display. Windows and apps may be gone after a restart, so picking one
+    /// only forgets the display.
+    private func rememberDisplay(of filter: SCContentFilter) {
+        settings.rememberedDisplayUUID = RememberedDisplay.uuid(
+            forPicked: CaptureFilterStyle(filter), displayID: filter.includedDisplays.first?.displayID)
+    }
+}
+
 // MARK: - PreviewServiceDelegate
 
 extension RecorderViewModel: PreviewServiceDelegate {
@@ -505,6 +565,43 @@ extension RecorderViewModel: PreviewServiceDelegate {
 // MARK: - Presenter Overlay
 
 extension RecorderViewModel {
+
+    /// Whether BetterCapture's camera overlay can be turned on or off right now.
+    ///
+    /// It takes selected content the overlay is recorded with. The system overlay is left alone,
+    /// as it needs the camera to be running before the recording starts.
+    var canToggleCameraOverlay: Bool {
+        settings.presenterOverlayMode != .system && cameraOverlayArea() != nil
+    }
+
+    /// Whether BetterCapture's camera overlay is on screen, or about to be while the camera starts.
+    ///
+    /// The mode can't tell: the overlay is removed when a recording ends, and comes back with the
+    /// next selection or recording.
+    var isCameraOverlayShown: Bool {
+        cameraOverlay.isActive
+    }
+
+    /// Turns BetterCapture's camera overlay on or off, also during a recording.
+    ///
+    /// The overlay is a window inside the captured area, so the recording itself isn't touched.
+    func toggleCameraOverlay() async {
+        guard canToggleCameraOverlay else { return }
+
+        if isCameraOverlayShown {
+            settings.presenterOverlayMode = .off
+            cameraOverlay.turnOff()
+            return
+        }
+
+        guard await permissionService.requestCameraPermission() else {
+            permissionService.openCameraSettings()
+            return
+        }
+
+        settings.presenterOverlayMode = .app
+        await updateCameraOverlay()
+    }
 
     /// Starts the camera for the chosen Presenter Overlay mode.
     ///

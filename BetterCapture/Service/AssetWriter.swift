@@ -93,7 +93,7 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
     private var isPaused = false
 
     /// Where each audio track's written samples end, and which tracks still have to be
-    /// joined up to that point after a resume.
+    /// joined up to that point after a resume or a dropped buffer.
     var audioTrackEnds: [ObjectIdentifier: CMTime] = [:]
     var tracksAwaitingResume: Set<ObjectIdentifier> = []
 

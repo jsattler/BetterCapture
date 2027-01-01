@@ -56,38 +56,50 @@ nonisolated final class AudioLevelMeter: Sendable {
 
     // MARK: - Sample Buffer Parsing
 
-    /// The last `count` frames of 32-bit float or 16-bit integer linear PCM, mixed down to mono.
-    /// Shorter buffers are padded with silence at the start.
+    /// A packed 24-bit little-endian integer, the native format of many USB microphones
+    private struct Int24 {
+        let low: UInt8
+        let middle: UInt8
+        let high: Int8
+
+        static let max: Float = 8_388_607
+
+        var value: Int32 { Int32(high) << 16 | Int32(middle) << 8 | Int32(low) }
+    }
+
+    /// The last `count` frames of 32-bit float or 16, 24 or 32-bit integer linear PCM, mixed down
+    /// to mono. Shorter buffers are padded with silence at the start.
     private static func monoSamples(of sampleBuffer: CMSampleBuffer, count: Int) -> [Float]? {
         guard let format = sampleBuffer.formatDescription?.audioStreamBasicDescription,
               format.mFormatID == kAudioFormatLinearPCM else { return nil }
 
         let isFloat = format.mFormatFlags & kAudioFormatFlagIsFloat != 0
-        let bitsPerChannel = format.mBitsPerChannel
+        let isPacked = format.mFormatFlags & kAudioFormatFlagIsPacked != 0
 
         return try? sampleBuffer.withAudioBufferList { bufferList, _ in
             var mono = [Float](repeating: 0, count: count)
             var channelCount = 0
 
             // Non-interleaved audio has a buffer per channel, interleaved audio one for all
-            for buffer in bufferList {
-                guard let data = buffer.mData else { continue }
+            for buffer in bufferList where buffer.mData != nil {
                 let channels = max(Int(buffer.mNumberChannels), 1)
-                let byteCount = Int(buffer.mDataByteSize)
 
-                if isFloat && bitsPerChannel == 32 {
-                    let samples = UnsafeBufferPointer(
-                        start: data.assumingMemoryBound(to: Float.self),
-                        count: byteCount / MemoryLayout<Float>.size
-                    )
-                    mixDown(samples, channels: channels, into: &mono) { $0 }
-                } else if !isFloat && bitsPerChannel == 16 {
-                    let samples = UnsafeBufferPointer(
-                        start: data.assumingMemoryBound(to: Int16.self),
-                        count: byteCount / MemoryLayout<Int16>.size
-                    )
-                    mixDown(samples, channels: channels, into: &mono) { Float($0) / Float(Int16.max) }
-                } else {
+                switch (isFloat, format.mBitsPerChannel) {
+                case (true, 32):
+                    mixDown(UnsafeBufferPointer<Float>(buffer), channels: channels, into: &mono) { $0 }
+                case (false, 16):
+                    mixDown(UnsafeBufferPointer<Int16>(buffer), channels: channels, into: &mono) {
+                        Float($0) / Float(Int16.max)
+                    }
+                case (false, 24) where isPacked:
+                    mixDown(UnsafeBufferPointer<Int24>(buffer), channels: channels, into: &mono) {
+                        Float($0.value) / Int24.max
+                    }
+                case (false, 32):
+                    mixDown(UnsafeBufferPointer<Int32>(buffer), channels: channels, into: &mono) {
+                        Float($0) / Float(Int32.max)
+                    }
+                default:
                     continue
                 }
 

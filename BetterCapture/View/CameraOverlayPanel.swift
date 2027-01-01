@@ -41,20 +41,31 @@ private final class CameraOverlayNSPanel: NSPanel {
 ///
 /// The camera panel is a child of the controls panel, so dragging moves both.
 @MainActor
+@Observable
 final class CameraOverlayCoordinator: NSObject, NSWindowDelegate {
 
     /// The `UserDefaults` key for the overlay's last frame
     private static let frameKey = "cameraOverlayFrame"
 
-    private let cameraSession = CameraSession()
-    private var controlsPanel: CameraOverlayNSPanel?
-    private var cameraPanel: CameraOverlayNSPanel?
+    private let cameraSession: CameraSession
+    private let defaults: UserDefaults
+    @ObservationIgnored private var controlsPanel: CameraOverlayNSPanel?
+    @ObservationIgnored private var cameraPanel: CameraOverlayNSPanel?
     /// Provides the voice level while the overlay is shown
-    private var audioLevelMonitor: AudioLevelMonitor?
+    @ObservationIgnored private var audioLevelMonitor: AudioLevelMonitor?
     /// Whether the overlay is shown or about to be, while the camera starts
-    private var isActive = false
+    private(set) var isActive = false
     /// The frame and mouse location when a resize started
-    private var resizeStart: (frame: CGRect, mouseLocation: CGPoint)?
+    @ObservationIgnored private var resizeStart: (frame: CGRect, mouseLocation: CGPoint)?
+    /// The captured area the overlay was last shown in
+    @ObservationIgnored private var area: CGRect?
+    /// Where the overlay was when it was turned off, and in which area
+    @ObservationIgnored private var frameWhenTurnedOff: (frame: CGRect, area: CGRect)?
+
+    init(cameraSession: CameraSession? = nil, defaults: UserDefaults = .standard) {
+        self.cameraSession = cameraSession ?? CameraSession()
+        self.defaults = defaults
+    }
 
     /// Shows the overlay within the captured area, or moves it there if it's already shown.
     /// - Parameters:
@@ -62,6 +73,7 @@ final class CameraOverlayCoordinator: NSObject, NSWindowDelegate {
     ///   - area: The captured area in screen coordinates
     func show(viewModel: RecorderViewModel, in area: CGRect) async {
         if let overlayFrame {
+            self.area = area
             setFrame(CameraOverlayGeometry.initialFrame(saved: overlayFrame, in: area))
             return
         }
@@ -77,6 +89,9 @@ final class CameraOverlayCoordinator: NSObject, NSWindowDelegate {
             cameraSession.stop()
             return
         }
+
+        // Turned off and on again while the camera was starting, so an earlier call already showed it
+        guard controlsPanel == nil else { return }
 
         let cameraPanel = CameraOverlayNSPanel()
         // The title lets the content filter keep this window when BetterCapture is hidden
@@ -101,8 +116,9 @@ final class CameraOverlayCoordinator: NSObject, NSWindowDelegate {
         self.cameraPanel = cameraPanel
         self.controlsPanel = controlsPanel
 
-        let savedFrame = UserDefaults.standard.string(forKey: Self.frameKey).map(NSRectFromString)
-        setFrame(CameraOverlayGeometry.initialFrame(saved: savedFrame, in: area))
+        self.area = area
+        setFrame(startFrame(in: area))
+        frameWhenTurnedOff = nil
 
         controlsPanel.orderFrontRegardless()
         controlsPanel.addChildWindow(cameraPanel, ordered: .below)
@@ -110,6 +126,15 @@ final class CameraOverlayCoordinator: NSObject, NSWindowDelegate {
 
         audioLevelMonitor = viewModel.audioLevelMonitor
         audioLevelMonitor?.beginMonitoringRecordings()
+    }
+
+    /// Removes the overlay like ``dismiss()``, but brings it back at exactly the same place when
+    /// it's shown in the same area again, even if it was dragged partly out of that area.
+    func turnOff() {
+        if let overlayFrame, let area {
+            frameWhenTurnedOff = (overlayFrame, area)
+        }
+        dismiss()
     }
 
     /// Removes the overlay and stops the camera.
@@ -159,6 +184,15 @@ final class CameraOverlayCoordinator: NSObject, NSWindowDelegate {
         return controlsPanel?.frame.insetBy(dx: inset, dy: inset)
     }
 
+    /// The frame the overlay appears at
+    private func startFrame(in area: CGRect) -> CGRect {
+        if let frameWhenTurnedOff, frameWhenTurnedOff.area == area {
+            return frameWhenTurnedOff.frame
+        }
+        let savedFrame = defaults.string(forKey: Self.frameKey).map(NSRectFromString)
+        return CameraOverlayGeometry.initialFrame(saved: savedFrame, in: area)
+    }
+
     private func setFrame(_ frame: CGRect) {
         let inset = CameraOverlayGeometry.resizeHandleInset
         controlsPanel?.setFrame(frame.insetBy(dx: -inset, dy: -inset), display: true)
@@ -175,7 +209,7 @@ final class CameraOverlayCoordinator: NSObject, NSWindowDelegate {
 
     private func saveFrame() {
         guard let overlayFrame else { return }
-        UserDefaults.standard.set(NSStringFromRect(overlayFrame), forKey: Self.frameKey)
+        defaults.set(NSStringFromRect(overlayFrame), forKey: Self.frameKey)
     }
 
     // MARK: - Helpers

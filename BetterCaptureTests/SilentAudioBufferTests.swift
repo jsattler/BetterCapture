@@ -104,6 +104,17 @@ struct SilentAudioBufferTests {
         )
     }
 
+    @Test func replacesABufferWithSilenceOfTheSameLength() throws {
+        let tone = try #require(SampleBufferFixtures.audioBuffers(duration: 0.1).last)
+        let silence = try #require(SilentAudioBuffer.make(replacing: tone))
+
+        #expect(silence.numSamples == tone.numSamples)
+        #expect(silence.presentationTimeStamp == tone.presentationTimeStamp)
+        #expect(silence.duration == tone.duration)
+        #expect(silence.formatDescription == tone.formatDescription)
+        #expect(try silence.dataBuffer?.dataBytes().allSatisfy { $0 == 0 } == true)
+    }
+
     // MARK: - Helpers
 
     private func makeFormat() throws -> AVAudioFormat {

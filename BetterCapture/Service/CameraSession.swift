@@ -12,7 +12,7 @@ import OSLog
 /// and makes Presenter Overlay available in the Video menu bar item.
 /// BetterCapture's own camera overlay previews a session of its own.
 @MainActor
-final class CameraSession {
+class CameraSession {
 
     private var session: AVCaptureSession?
 

@@ -38,6 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startControlServer()
 
         CommandLineToolInstaller.installLink()
+
+        Task {
+            await viewModel.selectRememberedDisplay()
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -68,6 +72,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         KeyboardShortcuts.onKeyUp(for: .togglePause) { [viewModel] in
             Task { @MainActor in
                 viewModel.togglePause()
+            }
+        }
+
+        KeyboardShortcuts.onKeyUp(for: .toggleCameraOverlay) { [viewModel] in
+            Task { @MainActor in
+                await viewModel.toggleCameraOverlay()
+            }
+        }
+
+        KeyboardShortcuts.onKeyUp(for: .toggleMicrophoneMute) { [viewModel] in
+            Task { @MainActor in
+                viewModel.toggleMicrophoneMute()
             }
         }
 
