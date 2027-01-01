@@ -5,6 +5,7 @@
 //  Created by Joshua Sattler on 28.03.26.
 //
 
+import Foundation
 import Testing
 @testable import BetterCapture
 
@@ -36,6 +37,21 @@ struct RecorderViewModelTests {
 
     @Test func hasNoContentSelectedByDefault() {
         let viewModel = RecorderViewModel()
+        #expect(viewModel.hasContentSelected == false)
+    }
+
+    @Test func resettingTheSelectionForgetsTheDisplay() async throws {
+        let viewModel = try makeIsolatedViewModel()
+        viewModel.settings.rememberedDisplayUUID = "display"
+
+        await viewModel.resetSelection()
+        #expect(viewModel.settings.rememberedDisplayUUID == nil)
+    }
+
+    @Test func selectsNothingAtLaunchWithoutARememberedDisplay() async throws {
+        let viewModel = try makeIsolatedViewModel()
+
+        await viewModel.selectRememberedDisplay()
         #expect(viewModel.hasContentSelected == false)
     }
 
@@ -74,5 +90,13 @@ struct RecorderViewModelTests {
     @Test func recordingDurationIsZeroByDefault() {
         let viewModel = RecorderViewModel()
         #expect(viewModel.recordingDuration == 0)
+    }
+
+    // MARK: - Helpers
+
+    /// A view model with its own settings, for tests that change them
+    private func makeIsolatedViewModel() throws -> RecorderViewModel {
+        let suiteName = "com.sattlerjoshua.BetterCaptureTests.\(UUID().uuidString)"
+        return RecorderViewModel(settings: SettingsStore(defaults: try #require(UserDefaults(suiteName: suiteName))))
     }
 }
