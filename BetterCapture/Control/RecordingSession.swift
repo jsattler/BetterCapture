@@ -33,6 +33,11 @@ final class RecordingSession {
     private(set) var error: Error?
     /// Whether Presenter Overlay is currently active (camera composited into stream)
     private(set) var isPresenterOverlayActive = false
+    /// Whether the recording has a microphone track, which is decided when it starts
+    private(set) var recordsMicrophone = false
+    /// Whether the microphone track is silent for now. Unlike the setting to capture the
+    /// microphone, this only concerns this recording.
+    private(set) var isMicrophoneMuted = false
 
     /// Recorded time so far, excluding time spent paused
     var duration: TimeInterval {
@@ -133,6 +138,7 @@ final class RecordingSession {
 
         startedAt = .now
         clock = RecordingClock(startedAt: startedAt)
+        recordsMicrophone = settings.captureMicrophone
 
         if let sourceRect, let screen {
             selectionBorderFrame.show(screenRect: Self.screenRect(for: sourceRect, on: screen))
@@ -208,6 +214,14 @@ final class RecordingSession {
         clock.resume()
         assetWriter.resume()
         state = .recording
+    }
+
+    /// Mutes or unmutes the microphone. The recording keeps running and its microphone track
+    /// goes on with silence, so all tracks stay in sync.
+    func setMicrophoneMuted(_ isMuted: Bool) {
+        guard isActive, recordsMicrophone, isMuted != isMicrophoneMuted else { return }
+        isMicrophoneMuted = isMuted
+        captureEngine.setMicrophoneMuted(isMuted)
     }
 
     /// Returns once the recording has ended, however it ends

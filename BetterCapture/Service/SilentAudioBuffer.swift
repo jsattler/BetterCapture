@@ -7,7 +7,7 @@ import AVFoundation
 import CoreMedia
 import Foundation
 
-/// Creates buffers of silence used to pad the start of an audio track.
+/// Creates buffers of silence used to pad the start of an audio track, and to mute the microphone.
 ///
 /// Audio devices do not begin delivering samples the instant a capture starts.
 /// System audio typically arrives a few tens of milliseconds late and a
@@ -16,7 +16,7 @@ import Foundation
 /// which QuickTime resolves through the track's edit list but tools that ignore
 /// edit lists - `ffmpeg`'s concat demuxer among them - do not. Padding the head
 /// of the track with silence keeps every track starting at time zero.
-enum SilentAudioBuffer {
+nonisolated enum SilentAudioBuffer {
 
     /// Builds a silent sample buffer matching an existing audio format.
     ///
@@ -33,6 +33,9 @@ enum SilentAudioBuffer {
         duration: CMTime,
         at presentationTime: CMTime
     ) -> CMSampleBuffer? {
+        // AVAudioPCMBuffer raises an exception for any other format
+        guard formatDescription.audioStreamBasicDescription?.mFormatID == kAudioFormatLinearPCM else { return nil }
+
         let format = AVAudioFormat(cmAudioFormatDescription: formatDescription)
         guard duration.isNumeric, duration > .zero, format.sampleRate > 0 else { return nil }
 
@@ -47,6 +50,18 @@ enum SilentAudioBuffer {
         zeroSamples(in: pcmBuffer)
 
         return pcmBuffer.makeSampleBuffer(at: presentationTime, formatDescription: formatDescription)
+    }
+
+    /// Builds silence with the same format, duration and timestamp as an existing buffer.
+    /// - Returns: `nil` if the buffer isn't uncompressed PCM.
+    static func make(replacing sampleBuffer: CMSampleBuffer) -> CMSampleBuffer? {
+        guard let formatDescription = CMSampleBufferGetFormatDescription(sampleBuffer) else { return nil }
+
+        return make(
+            matching: formatDescription,
+            duration: CMSampleBufferGetDuration(sampleBuffer),
+            at: CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        )
     }
 
     /// `AVAudioPCMBuffer` does not guarantee zeroed memory, so clear it explicitly.

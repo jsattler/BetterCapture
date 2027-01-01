@@ -9,7 +9,7 @@ import SwiftUI
 ///
 /// It lives in a panel that is kept out of recordings, see ``CameraOverlayCoordinator``.
 /// Dragging it moves the overlay, dragging its outline resizes it, and on hover while
-/// recording it shows stop and pause.
+/// recording it shows stop, pause and mute.
 struct CameraOverlayControlsView: View {
     let viewModel: RecorderViewModel
     /// Called repeatedly while the outline is dragged
@@ -35,10 +35,15 @@ struct CameraOverlayControlsView: View {
             CameraOverlayResizeRing(shape: shape, onResize: onResize, onResizeEnd: onResizeEnd)
 
             if isHovered && viewModel.isRecording {
-                CameraOverlayRecordingControls(viewModel: viewModel)
-                    .padding(.bottom, 8)
-                    .padding(CameraOverlayGeometry.resizeHandleInset)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
+                GeometryReader { proxy in
+                    CameraOverlayRecordingControls(viewModel: viewModel)
+                        .padding(.bottom, CameraOverlayGeometry.controlsBottomInset(
+                            size: proxy.size.height,
+                            shape: viewModel.settings.presenterOverlayShape
+                        ))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                }
+                .padding(CameraOverlayGeometry.resizeHandleInset)
             }
         }
         .allowsWindowActivationEvents(true)
@@ -48,7 +53,7 @@ struct CameraOverlayControlsView: View {
 
 // MARK: - Recording Controls
 
-/// Stop (captioned with the elapsed time) and pause/resume, like a smaller compact badge
+/// Stop (captioned with the elapsed time), pause/resume and the microphone, like a smaller compact badge
 private struct CameraOverlayRecordingControls: View {
     let viewModel: RecorderViewModel
 
@@ -72,9 +77,24 @@ private struct CameraOverlayRecordingControls: View {
                     systemImage: viewModel.isPaused ? "play.circle" : "pause.circle"
                 )
             }
+
+            Button {
+                viewModel.toggleMicrophoneMute()
+            } label: {
+                CameraOverlayTile(
+                    title: String(localized: "Mic"),
+                    systemImage: viewModel.microphoneMuteSymbol,
+                    tint: viewModel.isMicrophoneMuted ? .red : .primary
+                )
+            }
+            .disabled(!viewModel.canMuteMicrophone)
+            .help(viewModel.microphoneMuteTitle)
         }
         .buttonStyle(CompactBadgeButtonStyle())
-        .padding(4)
+        .frame(
+            width: CameraOverlayGeometry.controlsSize.width,
+            height: CameraOverlayGeometry.controlsSize.height
+        )
         .modifier(CompactBadgeBackground())
     }
 }
@@ -95,7 +115,7 @@ private struct CameraOverlayTile: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
-        .frame(width: 50, height: 38)
+        .frame(width: 44, height: 38)
     }
 }
 

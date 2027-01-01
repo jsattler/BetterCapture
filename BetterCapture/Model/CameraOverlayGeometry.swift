@@ -21,6 +21,26 @@ enum CameraOverlayGeometry {
     /// How far the resize area reaches beyond the overlay's outline, and into it
     static let resizeHandleInset: CGFloat = 8
 
+    /// The size of the capsule with the recording controls
+    static let controlsSize = CGSize(width: 148, height: 46)
+
+    /// How far the recording controls stay away from the overlay's outline
+    static let controlsMargin: CGFloat = 8
+
+    /// The distance from the overlay's bottom edge to the recording controls: as low as they
+    /// fit inside its outline, so they hide as little as possible of a face.
+    static func controlsBottomInset(size: CGFloat, shape: PresenterOverlayShape) -> CGFloat {
+        guard shape == .circle else { return controlsMargin }
+
+        // The capsule's lower corners are arcs around the centers of its two ends. They stay
+        // inside the circle as long as those centers are close enough to the circle's center.
+        let endRadius = controlsSize.height / 2
+        let endOffset = controlsSize.width / 2 - endRadius
+        let reach = size / 2 - controlsMargin - endRadius
+        let drop = max(reach * reach - endOffset * endOffset, 0).squareRoot()
+        return (size / 2 - drop - endRadius).rounded(.up)
+    }
+
     /// The overlay's frame when it appears.
     ///
     /// The saved frame is kept if it lies within the captured area and has an allowed size.

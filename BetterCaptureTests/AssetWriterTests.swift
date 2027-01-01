@@ -291,19 +291,15 @@ struct AssetWriterTests {
 
     /// Reads back every video frame's presentation timestamp, in presentation order.
     ///
-    /// Decoding rather than reading compressed samples keeps the output one buffer per
-    /// frame in presentation order, free of the container's edit and marker buffers.
+    /// Reads the compressed samples without decoding them, so the result doesn't depend on
+    /// the video decoder, which is unreliable on CI runners. Marker buffers hold no samples
+    /// and are skipped. Samples arrive in decode order, so the times are sorted.
     func videoPresentationTimes(of url: URL) async throws -> [CMTime] {
         let asset = AVURLAsset(url: url)
         let track = try #require(await asset.loadTracks(withMediaType: .video).first)
 
         let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderTrackOutput(
-            track: track,
-            outputSettings: [
-                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
-            ]
-        )
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
         reader.add(output)
         #expect(reader.startReading())
 
@@ -312,8 +308,9 @@ struct AssetWriterTests {
             guard CMSampleBufferGetNumSamples(sample) > 0 else { continue }
             times.append(CMSampleBufferGetPresentationTimeStamp(sample))
         }
+        #expect(reader.status == .completed, "Reading failed: \(String(describing: reader.error))")
 
-        return times
+        return times.sorted()
     }
 
     /// Creates a SettingsStore backed by a fresh, empty UserDefaults suite.

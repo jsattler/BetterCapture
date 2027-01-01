@@ -65,7 +65,8 @@ struct MenuBarLabel: View {
             // NSStatusItem never recalculates its width on each tick.
             Image(nsImage: MenuBarTimerImage.make(
                 text: viewModel.formattedDuration,
-                recordingDuration: viewModel.recordingDuration
+                recordingDuration: viewModel.recordingDuration,
+                isMicrophoneMuted: viewModel.isMicrophoneMuted
             ))
         } else {
             Image(systemName: "record.circle")

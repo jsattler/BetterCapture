@@ -103,6 +103,8 @@ struct ShortcutsSettingsView: View {
             Section("Recording") {
                 KeyboardShortcuts.Recorder("Toggle Recording", name: .toggleRecording)
                 KeyboardShortcuts.Recorder("Pause / Resume Recording", name: .togglePause)
+                KeyboardShortcuts.Recorder("Toggle Camera Overlay", name: .toggleCameraOverlay)
+                KeyboardShortcuts.Recorder("Mute / Unmute Microphone", name: .toggleMicrophoneMute)
             }
 
             Section {

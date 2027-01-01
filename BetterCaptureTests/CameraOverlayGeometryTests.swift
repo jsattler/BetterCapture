@@ -48,6 +48,27 @@ struct CameraOverlayGeometryTests {
         #expect(display.contains(frame))
     }
 
+    // MARK: - Recording Controls
+
+    @Test(arguments: [CameraOverlayGeometry.minimumSize, CameraOverlayGeometry.defaultSize, CameraOverlayGeometry.maximumSize])
+    func controlsStayInsideCircle(size: CGFloat) {
+        let controls = CameraOverlayGeometry.controlsSize
+        let inset = CameraOverlayGeometry.controlsBottomInset(size: size, shape: .circle)
+
+        // The point of the capsule farthest from the circle's center: straight out through
+        // the center of one of its round ends
+        let endRadius = controls.height / 2
+        let farthest = hypot(controls.width / 2 - endRadius, size / 2 - inset - endRadius) + endRadius
+
+        #expect(farthest <= size / 2 - CameraOverlayGeometry.controlsMargin)
+        #expect(farthest > size / 2 - CameraOverlayGeometry.controlsMargin - 2)
+    }
+
+    @Test func controlsSitAtTheBottomOfSquare() {
+        let inset = CameraOverlayGeometry.controlsBottomInset(size: 300, shape: .roundedSquare)
+        #expect(inset == CameraOverlayGeometry.controlsMargin)
+    }
+
     // MARK: - Resizing
 
     private let start = CGRect(x: 100, y: 100, width: 300, height: 300)
