@@ -38,6 +38,7 @@ extension AssetWriter {
         }
 
         if input.append(silence) {
+            audioTrackEnds[ObjectIdentifier(input)] = CMSampleBufferGetDuration(silence)
             logger.info("Padded \(label) with \(offset.seconds * 1000, format: .fixed(precision: 1))ms of silence")
         } else {
             logger.error("Failed to pad \(label) with silence")
@@ -61,26 +62,33 @@ extension AssetWriter {
             rebased = converted
         }
 
-        if tracksAwaitingResume.contains(track), let end = audioTrackEnds[track] {
-            guard let continued = continueTrack(rebased, from: end, into: input, label: label) else {
-                return
-            }
-            rebased = continued
-            tracksAwaitingResume.remove(track)
-        } else if let end = audioTrackEnds[track],
-            let formatDescription = CMSampleBufferGetFormatDescription(rebased) {
+        if let end = audioTrackEnds[track] {
             // The source stopped delivering for a while, for example because the input
             // device changed. Fill the gap so the rest of the track stays in sync.
-            let start = CMSampleBufferGetPresentationTimeStamp(rebased)
-            if start - end > Self.audioGapTolerance {
-                logger.info("Filling \((start - end).seconds, format: .fixed(precision: 3))s \(label) gap with silence")
-                guard fillWithSilence(input, upTo: start, matching: formatDescription, label: label) else {
+            let gap = CMSampleBufferGetPresentationTimeStamp(rebased) - end
+            if gap > Self.audioGapTolerance {
+                logger.info("Filling \(gap.seconds, format: .fixed(precision: 3))s \(label) gap with silence")
+                tracksAwaitingResume.insert(track)
+            }
+
+            if tracksAwaitingResume.contains(track) {
+                guard let continued = continueTrack(rebased, from: end, into: input, label: label) else {
                     return
                 }
+                rebased = continued
             }
         }
 
+        // The silence above can use up what the input accepts for now, and appending anyway raises
+        // an exception. Drop this buffer then, and join the next one exactly: a gap this short
+        // could stay below the tolerance and shift the rest of the track.
+        guard input.isReadyForMoreMediaData else {
+            tracksAwaitingResume.insert(track)
+            return
+        }
+
         if input.append(rebased) {
+            tracksAwaitingResume.remove(track)
             audioTrackEnds[track] =
                 CMSampleBufferGetPresentationTimeStamp(rebased) + CMSampleBufferGetDuration(rebased)
             if audioTrackFormats[track] == nil {
@@ -91,12 +99,13 @@ extension AssetWriter {
         }
     }
 
-    /// Joins the first buffer after a resume onto the end of the track.
+    /// Joins the first buffer after a resume, a gap or a dropped buffer onto the end of the track.
     ///
     /// The writer lays audio samples back to back and ignores gaps and overlaps in their
-    /// timestamps, so a mismatch at the pause boundary would shift the rest of the track
+    /// timestamps, so a mismatch at that point would shift the rest of the track
     /// against the video. A gap is filled with silence; an overlap is trimmed off the
-    /// buffer. Returns `nil` when the whole buffer falls before the end of the track.
+    /// buffer. Returns `nil` when the whole buffer falls before the end of the track, or
+    /// when the input doesn't accept all of the silence yet.
     private func continueTrack(
         _ sampleBuffer: CMSampleBuffer, from end: CMTime, into input: AVAssetWriterInput, label: String
     ) -> CMSampleBuffer? {
@@ -106,12 +115,8 @@ extension AssetWriter {
         }
 
         if start > end {
-            if let silence = SilentAudioBuffer.make(
-                matching: formatDescription, duration: start - end, at: end),
-                !input.append(silence) {
-                logger.error("Failed to fill \(label) pause gap with silence")
-            }
-            return sampleBuffer
+            let isFilled = fillWithSilence(input, upTo: start, matching: formatDescription, label: label)
+            return isFilled ? sampleBuffer : nil
         }
 
         guard let sampleRate = CMAudioFormatDescriptionGetStreamBasicDescription(
