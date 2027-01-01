@@ -522,6 +522,43 @@ extension RecorderViewModel: PreviewServiceDelegate {
 
 extension RecorderViewModel {
 
+    /// Whether BetterCapture's camera overlay can be turned on or off right now.
+    ///
+    /// It takes selected content the overlay is recorded with. The system overlay is left alone,
+    /// as it needs the camera to be running before the recording starts.
+    var canToggleCameraOverlay: Bool {
+        settings.presenterOverlayMode != .system && cameraOverlayArea() != nil
+    }
+
+    /// Whether BetterCapture's camera overlay is on screen, or about to be while the camera starts.
+    ///
+    /// The mode can't tell: the overlay is removed when a recording ends, and comes back with the
+    /// next selection or recording.
+    var isCameraOverlayShown: Bool {
+        cameraOverlay.isActive
+    }
+
+    /// Turns BetterCapture's camera overlay on or off, also during a recording.
+    ///
+    /// The overlay is a window inside the captured area, so the recording itself isn't touched.
+    func toggleCameraOverlay() async {
+        guard canToggleCameraOverlay else { return }
+
+        if isCameraOverlayShown {
+            settings.presenterOverlayMode = .off
+            cameraOverlay.turnOff()
+            return
+        }
+
+        guard await permissionService.requestCameraPermission() else {
+            permissionService.openCameraSettings()
+            return
+        }
+
+        settings.presenterOverlayMode = .app
+        await updateCameraOverlay()
+    }
+
     /// Starts the camera for the chosen Presenter Overlay mode.
     ///
     /// The camera has to be running before the SCStream starts: for the system Presenter
