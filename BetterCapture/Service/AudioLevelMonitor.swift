@@ -11,6 +11,8 @@ import Observation
 /// While recording, the capture engine feeds ``meter`` with the audio it records. While idle,
 /// the monitor captures the enabled sources itself, but only while a view showing the
 /// indicators is visible: such views call ``beginMonitoring()`` and ``endMonitoring()``.
+/// Views that only show the levels of a recording call ``beginMonitoringRecordings()`` and
+/// ``endMonitoringRecordings()``, which never open a device.
 @MainActor
 @Observable
 final class AudioLevelMonitor {
@@ -20,6 +22,10 @@ final class AudioLevelMonitor {
     private(set) var systemAudio = AudioSpectrum.none
     private(set) var microphone = AudioSpectrum.none
 
+    /// How strongly the microphone picks up a voice, in `0...1`. Rises at once and falls within
+    /// a second, so it doesn't flicker between words.
+    private(set) var voiceLevel: Float = 0
+
     /// Receives the sample buffers of recordings and of the idle sources
     let meter = AudioLevelMeter()
 
@@ -28,6 +34,7 @@ final class AudioLevelMonitor {
     @ObservationIgnored private let microphoneSource: MicrophoneLevelSource
 
     @ObservationIgnored private var viewerCount = 0
+    @ObservationIgnored private var recordingViewerCount = 0
     @ObservationIgnored private var isRecording = false
     @ObservationIgnored private var updateTask: Task<Void, Never>?
     @ObservationIgnored private var sampleTask: Task<Void, Never>?
@@ -35,11 +42,17 @@ final class AudioLevelMonitor {
     /// What the idle sources are currently set up for, to restart them only on a change
     @ObservationIgnored private var runningSources = IdleSources.none
 
-    /// How often the indicators are updated
-    private static let sampleInterval = Duration.milliseconds(30)
+    /// How often the indicators are updated. Views that only show recordings can stay open all
+    /// day, so they get by with fewer updates.
+    private var sampleInterval: Duration {
+        .milliseconds(viewerCount > 0 ? 30 : 60)
+    }
 
     /// How much of the spectrum is kept per update while a source sends no audio
     private static let idleDecay: Float = 0.85
+
+    /// How much ``voiceLevel`` falls per second
+    private static let voiceDecay = 1.0
 
     // MARK: - Initialization
 
@@ -56,7 +69,7 @@ final class AudioLevelMonitor {
     func beginMonitoring() {
         viewerCount += 1
         guard viewerCount == 1 else { return }
-        startSampling()
+        updateSampling()
         updateSources()
     }
 
@@ -65,8 +78,21 @@ final class AudioLevelMonitor {
         guard viewerCount > 0 else { return }
         viewerCount -= 1
         guard viewerCount == 0 else { return }
-        stopSampling()
+        updateSampling()
         updateSources()
+    }
+
+    /// Call when a view showing only the levels of recordings appears
+    func beginMonitoringRecordings() {
+        recordingViewerCount += 1
+        updateSampling()
+    }
+
+    /// Call when a view showing only the levels of recordings disappears
+    func endMonitoringRecordings() {
+        guard recordingViewerCount > 0 else { return }
+        recordingViewerCount -= 1
+        updateSampling()
     }
 
     // MARK: - Recording
@@ -74,6 +100,7 @@ final class AudioLevelMonitor {
     /// Stops the idle sources, so they are released before the recording opens the devices
     func recordingWillStart() async {
         isRecording = true
+        updateSampling()
         updateSources()
         await updateTask?.value
     }
@@ -81,15 +108,31 @@ final class AudioLevelMonitor {
     /// Resumes the idle sources if a view is still showing the indicators
     func recordingDidStop() {
         isRecording = false
+        updateSampling()
         updateSources()
     }
 
     // MARK: - Sampling
 
+    /// Whether the levels are being updated
+    var isSampling: Bool { sampleTask != nil }
+
+    private func updateSampling() {
+        let isNeeded = viewerCount > 0 || (isRecording && recordingViewerCount > 0)
+        guard isNeeded != isSampling else { return }
+
+        if isNeeded {
+            startSampling()
+        } else {
+            stopSampling()
+        }
+    }
+
     private func startSampling() {
         sampleTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: Self.sampleInterval)
+                guard let interval = self?.sampleInterval else { return }
+                try? await Task.sleep(for: interval)
                 self?.sample()
             }
         }
@@ -101,6 +144,7 @@ final class AudioLevelMonitor {
         _ = meter.drain()
         systemAudio = .none
         microphone = .none
+        voiceLevel = 0
     }
 
     /// Shows the latest spectra, fading a source out once its audio stops arriving
@@ -108,6 +152,12 @@ final class AudioLevelMonitor {
         let latest = meter.drain()
         systemAudio = latest.systemAudio ?? systemAudio.decayed(by: Self.idleDecay)
         microphone = latest.microphone ?? microphone.decayed(by: Self.idleDecay)
+
+        let decay = Float(Self.voiceDecay * (sampleInterval / .seconds(1)))
+        let newVoiceLevel = max(microphone.voiceLevel, voiceLevel - decay)
+        if newVoiceLevel != voiceLevel {
+            voiceLevel = newVoiceLevel
+        }
     }
 
     // MARK: - Idle Sources

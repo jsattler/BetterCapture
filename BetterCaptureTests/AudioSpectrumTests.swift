@@ -66,6 +66,21 @@ struct AudioSpectrumTests {
         #expect(AudioSpectrum(levels: [0.5]).mirroredBars(count: 1).isEmpty)
     }
 
+    // MARK: - Voice Level
+
+    @Test func voiceLevelFollowsTheLoudestLevel() {
+        #expect(AudioSpectrum(levels: [0.2, 1, 0.6]).voiceLevel == 1)
+        #expect(AudioSpectrum(levels: [0.2, AudioSpectrum.fullVoiceLevel]).voiceLevel == 1)
+
+        let halfway = (AudioSpectrum.noiseLevel + AudioSpectrum.fullVoiceLevel) / 2
+        #expect(abs(AudioSpectrum(levels: [0.2, halfway, 0.6]).voiceLevel - 0.5) < 0.001)
+    }
+
+    @Test func backgroundNoiseHasNoVoiceLevel() {
+        #expect(AudioSpectrum(levels: [0.3, AudioSpectrum.noiseLevel]).voiceLevel == 0)
+        #expect(AudioSpectrum.none.voiceLevel == 0)
+    }
+
     // MARK: - Decay
 
     @Test func decayScalesLevels() {
